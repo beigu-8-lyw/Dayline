@@ -1,0 +1,38 @@
+@startuml
+title 今日看板与快速规划用例图
+left to right direction
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+actor "已登录用户" as User
+actor "个人工作区所有者" as Personal
+actor "共享工作区编辑者" as Editor
+actor "共享工作区所有者" as Owner
+
+rectangle "工作区管理系统" {
+  package "今日看板与快速访问" {
+    usecase "UC29 查看今日看板" as UC29
+    usecase "UC30 查看指定日期计划与截止任务" as UC30
+    usecase "UC31 全局快速搜索" as UC31
+  }
+  package "任务与日期规划" {
+    usecase "UC32 管理任务标签" as UC32
+    usecase "UC33 管理任务核对清单" as UC33
+    usecase "UC34 设置任务或日程日期" as UC34
+    usecase "UC35 设置重复任务" as UC35
+  }
+}
+
+Editor <|-- Owner
+User -- UC29
+User -- UC30
+User -- UC31
+Personal -- UC32
+Personal -- UC33
+Personal -- UC34
+Personal -- UC35
+Editor -- UC32
+Editor -- UC33
+Editor -- UC34
+Editor -- UC35
+@enduml
