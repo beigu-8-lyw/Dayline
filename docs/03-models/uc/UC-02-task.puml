@@ -1,0 +1,36 @@
+@startuml
+title 工作区任务管理用例图
+left to right direction
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+actor "个人工作区所有者" as Personal
+actor "共享工作区查看者" as Viewer
+actor "共享工作区编辑者" as Editor
+actor "共享工作区所有者" as Owner
+
+rectangle "工作区管理系统" {
+  package "工作区任务管理" {
+    usecase "UC09 查看任务列表" as UC09
+    usecase "UC10 创建任务" as UC10
+    usecase "UC11 编辑任务" as UC11
+    usecase "UC12 标记或撤销任务完成" as UC12
+    usecase "UC13 删除任务" as UC13
+    usecase "UC14 分派共享任务" as UC14
+  }
+}
+
+Viewer <|-- Editor
+Editor <|-- Owner
+Personal -- UC09
+Personal -- UC10
+Personal -- UC11
+Personal -- UC12
+Personal -- UC13
+Viewer -- UC09
+Editor -- UC10
+Editor -- UC11
+Editor -- UC12
+Editor -- UC13
+Editor -- UC14
+@enduml
