@@ -1,0 +1,121 @@
+@startuml
+title 工作区管理系统核心领域类图总览
+
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam packageStyle rectangle
+skinparam class {
+  BackgroundColor #F8FAFC
+  BorderColor #1E3A5F
+  ArrowColor #334155
+  HeaderBackgroundColor #E2E8F0
+}
+
+package "01 账号与工作区协作" {
+  class User {
+    +id: String
+    +displayName: String
+  }
+  class AuthIdentity {
+    +provider: String
+    +externalUserId: String
+  }
+  class Workspace {
+    +id: String
+    +title: String
+    +type: WorkspaceType
+    +status: WorkspaceStatus
+    --
+    +calcProgress(): Float
+    +hasPermission(user, action): Boolean
+  }
+  class WorkspaceMember {
+    +role: MemberRole
+    +joinedAt: DateTime
+  }
+  class Invitation {
+    +initialRole: MemberRole
+    +status: InvitationStatus
+  }
+  abstract class WorkspaceResource {
+    +id: String
+    +title: String
+  }
+}
+
+package "02 任务管理" {
+  class Task {
+    +isCompleted: Boolean
+    +plannedDate: Date
+    +dueDate: Date
+  }
+  class ChecklistItem {
+    +content: String
+    +isChecked: Boolean
+  }
+  class Tag {
+    +name: String
+  }
+  class RecurrenceRule {
+    +frequency: RecurrenceFrequency
+    +startDate: Date
+  }
+}
+
+package "03 资料与日程管理" {
+  class Resource {
+    +fileName: String
+    +fileSize: Long
+  }
+  class ResourceCategory {
+    +name: String
+  }
+  class ScheduleEvent {
+    +startTime: DateTime
+    +endTime: DateTime
+    +version: Int
+  }
+}
+
+package "04 今日看板与快速规划" {
+  class TodayBoardAggregator <<DomainService>>
+  class DatePlanQueryService <<DomainService>>
+  class QuickSearchService <<DomainService>>
+  class NaturalDateParser <<DomainService>>
+}
+
+' 01 内部关系
+User "1" *-- "1..*" AuthIdentity
+User "1" --> "0..*" Workspace : 拥有(个人)
+User "1" -- "0..*" WorkspaceMember
+Workspace "1" *-- "0..*" WorkspaceMember
+Workspace "1" *-- "0..*" Invitation
+Invitation ..> WorkspaceMember : 接受后创建
+Workspace "1" *-- "0..*" WorkspaceResource : BR01
+
+' 继承与跨模块归属
+WorkspaceResource <|-- Task
+WorkspaceResource <|-- Resource
+WorkspaceResource <|-- ScheduleEvent
+
+' 02 任务内部关系
+Task "1" *-- "0..*" ChecklistItem
+Task "0..*" -- "0..*" Tag
+Task "1" *-- "0..1" RecurrenceRule
+
+' 03 资料内部关系
+Workspace "1" *-- "0..*" ResourceCategory
+Resource "0..*" --> "0..1" ResourceCategory
+
+' 04 规划与搜索聚合依赖（BR14 不复制原记录）
+TodayBoardAggregator ..> Task
+TodayBoardAggregator ..> ScheduleEvent
+DatePlanQueryService ..> Task
+DatePlanQueryService ..> ScheduleEvent
+QuickSearchService ..> Task
+QuickSearchService ..> Tag
+QuickSearchService --> DatePlanQueryService
+NaturalDateParser ..> Task
+NaturalDateParser ..> ScheduleEvent
+
+@enduml
