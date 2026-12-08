@@ -1,0 +1,156 @@
+@startuml
+title 工作区管理模块领域类图
+
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam packageStyle rectangle
+skinparam class {
+  BackgroundColor #F8FAFC
+  BorderColor #1E3A5F
+  ArrowColor #334155
+  HeaderBackgroundColor #E2E8F0
+}
+skinparam enum {
+  BackgroundColor #FFFBEB
+  BorderColor #B45309
+}
+
+package "账号与认证" {
+  class User {
+    +id: String
+    +displayName: String
+    +email: String
+    +createdAt: DateTime
+    --
+    +listAccessibleWorkspaces(): List<Workspace>
+    +createPersonalWorkspace(title, desc): Workspace
+    +createSharedWorkspace(title, desc): Workspace
+  }
+
+  class AuthIdentity {
+    +provider: String
+    +externalUserId: String
+    +boundAt: DateTime
+    --
+    +verifyAndResolveUser(): User
+  }
+
+  class UserSession {
+    +sessionId: String
+    +createdAt: DateTime
+    +expiresAt: DateTime
+    +isActive: Boolean
+    --
+    +isValid(): Boolean
+    +invalidate(): void
+  }
+}
+
+package "工作区与成员协作" {
+  enum WorkspaceType {
+    PERSONAL
+    SHARED
+  }
+
+  enum WorkspaceStatus {
+    ACTIVE
+    ARCHIVED
+  }
+
+  enum MemberRole {
+    OWNER
+    EDITOR
+    VIEWER
+  }
+
+  enum InvitationStatus {
+    PENDING
+    ACCEPTED
+    DECLINED
+    REVOKED
+    EXPIRED
+  }
+
+  class Workspace {
+    +id: String
+    +title: String
+    +description: String
+    +type: WorkspaceType
+    +status: WorkspaceStatus
+    +createdAt: DateTime
+    +updatedAt: DateTime
+    --
+    +updateInfo(title, desc): void
+    +archive(): void
+    +calcProgress(): Float
+    +hasPermission(user, action): Boolean
+    +createInvitation(inviter, invitee, role): Invitation
+    +removeMember(operator, targetUser): void
+  }
+
+  class WorkspaceMember {
+    +id: String
+    +role: MemberRole
+    +joinedAt: DateTime
+    --
+    +changeRole(newRole: MemberRole): void
+    +canRead(): Boolean
+    +canWrite(): Boolean
+    +canManageMembers(): Boolean
+  }
+
+  class Invitation {
+    +id: String
+    +initialRole: MemberRole
+    +status: InvitationStatus
+    +createdAt: DateTime
+    +expiresAt: DateTime
+    --
+    +accept(user: User): WorkspaceMember
+    +decline(user: User): void
+    +revoke(owner: User): void
+    +isExpired(): Boolean
+  }
+}
+
+package "工作区资源边界（由下游模块细化）" {
+  abstract class WorkspaceResource {
+    +id: String
+    +title: String
+    +createdAt: DateTime
+  }
+}
+
+' 账号与认证关系
+User "1" *-- "1..*" AuthIdentity : 绑定
+User "1" *-- "0..*" UserSession : 持有
+
+' 个人工作区归属
+User "1" --> "0..*" Workspace : 拥有(个人工作区)
+
+' 共享工作区成员关系
+User "1" -- "0..*" WorkspaceMember : 担任角色
+Workspace "1" *-- "0..*" WorkspaceMember : 包含成员
+
+' 邀请流转关系
+Workspace "1" *-- "0..*" Invitation : 发出邀请
+User "1" -- "0..*" Invitation : 发起/接收
+Invitation ..> WorkspaceMember : 接受后创建
+
+' 资源强归属（BR01）
+Workspace "1" *-- "0..*" WorkspaceResource : 归属(BR01)
+
+' 枚举依赖
+Workspace ..> WorkspaceType
+Workspace ..> WorkspaceStatus
+WorkspaceMember ..> MemberRole
+Invitation ..> MemberRole
+Invitation ..> InvitationStatus
+
+note bottom of Workspace
+  BR01: 任务/资料/日程必须归属确定工作区
+  BR08: 共享工作区始终存在所有者
+  BR17: 进度圆环由所属任务完成比例计算
+end note
+
+@enduml
