@@ -1,5 +1,5 @@
 @startuml
-title 工作区任务管理模块领域类图
+title Dayline日程管理 · 任务、核对清单、标签与重复规则模块类图
 
 skinparam classAttributeIconSize 0
 skinparam shadowing false
@@ -15,28 +15,25 @@ skinparam enum {
   BorderColor #B45309
 }
 
-package "上游边界（工作区与用户）" {
-  class Workspace {
-    +id: String
-    +title: String
-    --
-    +calcProgress(): Float
-    +hasPermission(user, action): Boolean
-  }
-
-  abstract class WorkspaceResource {
-    +id: String
-    +title: String
-    +createdAt: DateTime
-  }
-
+package "上游归属边界" {
   class User {
     +id: String
     +displayName: String
   }
+  class PersonalProject {
+    +id: String
+    +title: String
+    +status: ProjectStatus
+    --
+    +calcProgress(): Float
+  }
+  class ProjectHeading {
+    +id: String
+    +title: String
+  }
 }
 
-package "任务管理核心" {
+package "待办任务核心（UC10–UC19）" {
   enum RecurrenceFrequency {
     DAILY
     WEEKLY
@@ -45,22 +42,28 @@ package "任务管理核心" {
   }
 
   class Task {
+    +id: String
+    +title: String
     +note: String
     +isCompleted: Boolean
     +completedAt: DateTime
     +plannedDate: Date
     +dueDate: Date
+    +isSomeday: Boolean
+    +createdAt: DateTime
     +updatedAt: DateTime
     --
     +updateDetails(title, note): void
     +setDates(plannedDate, dueDate): void
     +toggleComplete(): void
+    +moveTo(project, heading): void
+    +markSomeday(flag: Boolean): void
+    +isInInbox(): Boolean
     +addChecklistItem(content): ChecklistItem
-    +removeChecklistItem(itemId): void
-    +addTag(tag: Tag): void
-    +removeTag(tag: Tag): void
+    +bindTag(tag: Tag): void
+    +unbindTag(tag: Tag): void
     +setRecurrence(rule: RecurrenceRule): void
-    +assignTo(member: User): void
+    +delete(): void
   }
 
   class ChecklistItem {
@@ -79,6 +82,7 @@ package "任务管理核心" {
     +createdAt: DateTime
     --
     +rename(name: String): void
+    +delete(): void
   }
 
   class RecurrenceRule {
@@ -90,33 +94,29 @@ package "任务管理核心" {
     +isActive: Boolean
     --
     +validate(): Boolean
-    +computeNextOccurrence(refDate: Date): Date
-    +hasGeneratedForCycle(cycleDate: Date): Boolean
+    +computeNextDate(refDate: Date): Date
+    +hasInstanceForCycle(cycleKey: String): Boolean
+    +triggerNextIfNeeded(cycleKey: String): Task
+    +disable(): void
   }
 }
 
-' 继承与工作区强归属
-WorkspaceResource <|-- Task
-Workspace "1" *-- "0..*" Task : 归属(BR01)
-
-' 核对清单组合关系
-Task "1" *-- "0..*" ChecklistItem : 包含核对清单(BR16)
-
-' 标签多对多关联
-Task "0..*" -- "0..*" Tag : 标记(UC32)
-
-' 重复规则组合关系
-Task "1" *-- "0..1" RecurrenceRule : 重复配置(UC35)
+User "1" *-- "0..*" Task : 拥有(BR01/BR02)
+User "1" *-- "0..*" Tag : 拥有
+PersonalProject "0..1" o-- "0..*" Task : 归属项目(收件箱可空)
+ProjectHeading "0..1" o-- "0..*" Task : 归属分组(须属同一项目,BR01)
+Task "1" *-- "0..*" ChecklistItem : 核对清单(BR16)
+Task "0..*" -- "0..*" Tag : 绑定标签(UC15/UC18)
+PersonalProject "0..*" -- "0..*" Tag : 绑定标签(UC15)
+Task "1" *-- "0..1" RecurrenceRule : 重复配置(UC17)
 RecurrenceRule ..> RecurrenceFrequency
 
-' 共享任务可选分派（UC14 待确认）
-Task "0..*" --> "0..1" User : 负责人(UC14,待确认)
-
 note right of Task
-  BR05: 初始 isCompleted = false，支持状态切换
-  BR06: plannedDate 与 dueDate 均存在时，plannedDate <= dueDate
-  BR16: ChecklistItem 全部勾选不自动完成 Task
-  UC10: 创建任务仅必填 title，其余字段按需展开
+  BR01: 收件箱可保存无项目待办；选择分组时该分组须属所选项目
+  BR05: 初始未完成，完成/撤销同步日志簿与项目进度圆环(BR17)
+  BR06: plannedDate <= dueDate
+  BR16: ChecklistItem 全选不自动完成 Task
+  BR19: 同周期至多生成一条等价重复实例(AT-NFR02-03)
 end note
 
 @enduml
