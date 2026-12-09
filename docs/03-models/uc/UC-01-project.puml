@@ -1,0 +1,46 @@
+@startuml
+title Dayline 账号、领域分区与项目管理用例图
+left to right direction
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam usecase {
+  BackgroundColor #F8FAFC
+  BorderColor #1E3A5F
+  ArrowColor #334155
+}
+
+actor "未登录访客" as Guest
+actor "个人任务所有者" as Owner
+actor "只读分享查看者\n(v0.3 可选)" as Viewer
+actor "第三方认证服务" as Auth
+
+rectangle "Dayline 个人任务管理系统" {
+  package "账号管理" {
+    usecase "UC01 第三方登录" as UC01
+    usecase "UC02 退出登录" as UC02
+  }
+  package "领域分区与项目管理" {
+    usecase "UC37 管理领域分区（Area）" as UC37
+    usecase "UC03 浏览领域与项目列表\n（含进度圆环）" as UC03
+    usecase "UC04 创建个人项目" as UC04
+    usecase "UC06 查看项目详情" as UC06
+    usecase "UC07 编辑项目信息" as UC07
+    usecase "UC08 完成或归档项目" as UC08
+    usecase "UC38 管理项目内分组标题（Heading）" as UC38
+  }
+}
+
+Guest -- UC01
+UC01 -- Auth
+
+Owner -- UC02
+Owner -- UC37
+Owner -- UC03
+Owner -- UC04
+Owner -- UC06
+Owner -- UC07
+Owner -- UC08
+Owner -- UC38
+
+Viewer -- UC06
+@enduml
