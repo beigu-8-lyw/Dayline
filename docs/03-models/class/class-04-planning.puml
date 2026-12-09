@@ -1,11 +1,11 @@
 @startuml
-title 今日看板与快速规划模块领域类图
+title Dayline日程管理 · 智能视图、日期解析与全局快速搜索模块类图
 
 skinparam classAttributeIconSize 0
 skinparam shadowing false
 skinparam packageStyle rectangle
 skinparam nodesep 35
-skinparam ranksep 45
+skinparam ranksep 40
 skinparam class {
   BackgroundColor #F8FAFC
   BorderColor #1E3A5F
@@ -17,124 +17,122 @@ skinparam enum {
   BorderColor #B45309
 }
 
-package "聚合视图与值对象（只读，不复制原数据）" {
-  class DailyPlanSnapshot <<ViewModel>> {
-    +targetDate: Date
-    +timeZone: TimeZone
-    +tasks: List<Task>
-    +events: List<ScheduleEvent>
+package "只读聚合数据源（不复制原记录，BR14）" as DS {
+  class PersonalProject
+  class ProjectHeading
+  class Task
+  class Tag
+  class PersonalSchedule
+}
+
+package "智能时间视图服务（UC25–UC26、UC29–UC30）" as SV {
+  class SmartViewQueryService <<DomainService>> {
+    +queryToday(user, refDate, tz): TodayBoardSnapshot
+    +queryUpcoming(user, fromDate, tz): UpcomingSnapshot
+    +queryDeadlines(user, refDate, tz): DeadlineSnapshot
+    +queryInbox(user): InboxSnapshot
+    +queryAnytime(user): List<Task>
+    +querySomeday(user): List<Task>
+    +queryLogbook(user): LogbookSnapshot
   }
 
-  class DeadlineOverview <<ViewModel>> {
-    +upcomingTasks: List<Task>
+  class TodayBoardSnapshot <<ValueObject>> {
+    +date: Date
+    +dueOrOverdueCount: Int
+    +todayTasks: List<Task>
+    +todaySchedules: List<PersonalSchedule>
+  }
+
+  class UpcomingSnapshot <<ValueObject>> {
+    +fromDate: Date
+    +scheduledTasks: List<Task>
+    +repeatingTasks: List<Task>
+    +upcomingSchedules: List<PersonalSchedule>
+  }
+
+  class DeadlineSnapshot <<ValueObject>> {
     +overdueTasks: List<Task>
+    +upcomingDeadlineTasks: List<Task>
   }
 
-  class SearchResultItem <<ValueObject>> {
-    +itemType: String
-    +targetId: String
-    +title: String
-    +sourceWorkspaceTitle: String
+  class InboxSnapshot <<ValueObject>> {
+    +pendingCount: Int
+    +inboxTasks: List<Task>
   }
 
-  enum ShortcutKeyword {
+  class LogbookSnapshot <<ValueObject>> {
+    +completedTasks: List<Task>
+    +closedProjects: List<PersonalProject>
+  }
+}
+
+package "全局快速搜索与快捷查询（UC27）" as QS {
+  enum QuickQueryKeyword {
     TOMORROW
-    DEADLINES
+    DEADLINE
     REPEATING
+  }
+
+  class QuickSearchService <<DomainService>> {
+    +search(user, keyword: String): SearchResultBundle
+    +matchShortcut(keyword: String): QuickQueryKeyword
+  }
+
+  class SearchResultBundle <<ValueObject>> {
+    +projects: List<PersonalProject>
+    +headings: List<ProjectHeading>
+    +tasks: List<Task>
+    +tags: List<Tag>
+  }
+}
+
+package "自然语言日期解析（UC28）" as DP {
+  enum DateParseStatus {
+    RESOLVED
+    AMBIGUOUS
+    UNRECOGNIZED
+  }
+
+  class NaturalDateParser <<DomainService>> {
+    +parse(rawInput: String, refDate: Date, tz: String): ParsedDateResult
   }
 
   class ParsedDateResult <<ValueObject>> {
     +rawInput: String
+    +status: DateParseStatus
     +resolvedDate: Date
     +explanation: String
-    +isRecognized: Boolean
-    +isAmbiguous: Boolean
   }
 }
 
-package "规划与快速访问服务（UC29–UC31, UC34）" {
-  class TodayBoardAggregator <<DomainService>> {
-    --
-    +buildTodayBoard(user: User, tz: TimeZone): DailyPlanSnapshot
-    +completeTaskFromBoard(user: User, taskId: String): void
-    +rescheduleTaskFromBoard(user: User, taskId: String, date: Date): void
-  }
+' 布局引导：上方为只读数据源，中层为智能视图与搜索，下层为日期解析
+PersonalSchedule -[hidden]down- SmartViewQueryService
+ProjectHeading -[hidden]down- QuickSearchService
+InboxSnapshot -[hidden]down- NaturalDateParser
 
-  class DatePlanQueryService <<DomainService>> {
-    +defaultUpcomingDays: Int
-    --
-    +queryByDate(user: User, targetDate: Date, tz: TimeZone): DailyPlanSnapshot
-    +queryDeadlines(user: User, tz: TimeZone): DeadlineOverview
-    +queryRepeatingTasks(user: User): List<Task>
-  }
+SmartViewQueryService ..> Task : 按归属查询(BR02/BR14)
+SmartViewQueryService ..> PersonalSchedule : 聚合当天/未来日程
+SmartViewQueryService ..> PersonalProject : 聚合日志簿已完成/归档项目
+SmartViewQueryService ..> TodayBoardSnapshot : 返回
+SmartViewQueryService ..> UpcomingSnapshot : 返回
+SmartViewQueryService ..> DeadlineSnapshot : 返回
+SmartViewQueryService ..> InboxSnapshot : 返回
+SmartViewQueryService ..> LogbookSnapshot : 返回
 
-  class QuickSearchService <<DomainService>> {
-    --
-    +search(user: User, keyword: String): List<SearchResultItem>
-    +resolveShortcut(keyword: String): ShortcutKeyword
-  }
+QuickSearchService ..> PersonalProject : 只读检索(BR18)
+QuickSearchService ..> ProjectHeading : 只读检索
+QuickSearchService ..> Task : 只读检索
+QuickSearchService ..> Tag : 只读检索
+QuickSearchService ..> SearchResultBundle : 返回
+QuickSearchService ..> QuickQueryKeyword : 识别「明天/截止日期/重复」
 
-  class NaturalDateParser <<DomainService>> {
-    --
-    +parse(input: String, refDate: Date, tz: TimeZone): ParsedDateResult
-    +fromCalendar(selectedDate: Date): ParsedDateResult
-  }
-}
+NaturalDateParser ..> ParsedDateResult : 生成确认解释(BR15)
+ParsedDateResult ..> DateParseStatus
 
-package "被聚合的上游领域实体（引用/权限受控操作）" {
-  class Workspace {
-    +id: String
-    +title: String
-    --
-    +hasPermission(user, action): Boolean
-  }
-  class Task {
-    +id: String
-    +title: String
-    +plannedDate: Date
-    +dueDate: Date
-    +isCompleted: Boolean
-  }
-  class ScheduleEvent {
-    +id: String
-    +title: String
-    +startTime: DateTime
-    +endTime: DateTime
-  }
-  class Tag {
-    +id: String
-    +name: String
-  }
-}
-
-' 上层：服务产出视图与值对象
-DailyPlanSnapshot <.. TodayBoardAggregator : 聚合生成
-DailyPlanSnapshot <.. DatePlanQueryService : 按日生成
-DeadlineOverview <.. DatePlanQueryService : 筛选生成
-SearchResultItem <.. QuickSearchService : 返回匹配项
-ShortcutKeyword <.. QuickSearchService : 识别快捷词
-ParsedDateResult <.. NaturalDateParser : 返回解释结果(BR15)
-
-' 中层协作
-QuickSearchService -left-> DatePlanQueryService : 快捷查询委托
-
-' 下层：对核心领域实体的非拥有依赖（BR14 / BR18）
-TodayBoardAggregator ..> Workspace : 鉴权(NFR01)
-TodayBoardAggregator ..> Task : 聚合/直写(BR14)
-TodayBoardAggregator ..> ScheduleEvent : 聚合日程
-DatePlanQueryService ..> Workspace : 权限过滤(BR18)
-DatePlanQueryService ..> Task : 查询
-DatePlanQueryService ..> ScheduleEvent : 查询
-QuickSearchService ..> Task : 检索
-QuickSearchService ..> Tag : 检索
-QuickSearchService ..> Workspace : 来源/鉴权
-NaturalDateParser ..> Task : 辅助设期(UC34)
-NaturalDateParser ..> ScheduleEvent : 辅助设期
-
-note bottom of Workspace
-  BR13: 按用户时区自然日聚合当天待办与固定日程
-  BR14: 聚合视图不复制原记录，操作直接回写原工作区实体
-  BR18: 所有查询均受工作区权限隔离，不返回无权访问资源
+note right of NaturalDateParser
+  BR15 / AT-UC28: 结合参考日期及时区
+  解析中英文自然语言或日历日期；
+  歧义或无法识别时提示重输，原日期保留。
 end note
 
 @enduml
