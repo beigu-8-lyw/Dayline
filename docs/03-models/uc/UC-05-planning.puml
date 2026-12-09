@@ -1,38 +1,34 @@
 @startuml
-title 今日看板与快速规划用例图
+title Dayline · 智能视图、日期与搜索
 left to right direction
 skinparam packageStyle rectangle
 skinparam shadowing false
+skinparam defaultFontName STHeiti
 
-actor "已登录用户" as User
-actor "个人工作区所有者" as Personal
-actor "共享工作区编辑者" as Editor
-actor "共享工作区所有者" as Owner
+actor "个人任务所有者" as Owner
 
-rectangle "工作区管理系统" {
-  package "今日看板与快速访问" {
-    usecase "UC29 查看今日看板" as UC29
-    usecase "UC30 查看指定日期计划与截止任务" as UC30
-    usecase "UC31 全局快速搜索" as UC31
+rectangle "Dayline日程管理" {
+  package "日期视图" {
+    usecase "UC25 查看今天（含逾期角标）" as UC25
+    usecase "UC26 查看即将到来与截止视图" as UC26
   }
-  package "任务与日期规划" {
-    usecase "UC32 管理任务标签" as UC32
-    usecase "UC33 管理任务核对清单" as UC33
-    usecase "UC34 设置任务或日程日期" as UC34
-    usecase "UC35 设置重复任务" as UC35
+  package "日期规划与快速访问" {
+    usecase "UC27 全局快速搜索" as UC27
+    usecase "UC28 设置任务或日程日期" as UC28
+  }
+  package "收件箱与其他智能视图" {
+    usecase "UC29 快速收集至收件箱并整理归类" as UC29
+    usecase "UC30 浏览随时、某天与日志簿" as UC30
   }
 }
 
-Editor <|-- Owner
-User -- UC29
-User -- UC30
-User -- UC31
-Personal -- UC32
-Personal -- UC33
-Personal -- UC34
-Personal -- UC35
-Editor -- UC32
-Editor -- UC33
-Editor -- UC34
-Editor -- UC35
+Owner -- UC25
+Owner -- UC26
+Owner -- UC27
+Owner -- UC28
+Owner -- UC29
+Owner -- UC30
+UC28 ..> UC29 : <<extend>>\n[整理时选择日期]
+
+caption UC-NF-02 要求聚合视图与原任务一致，歧义日期须经确认或改用日历。
 @enduml
