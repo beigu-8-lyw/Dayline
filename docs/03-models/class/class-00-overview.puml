@@ -1,9 +1,11 @@
 @startuml
-title 工作区管理系统核心领域类图总览
+title Dayline日程管理 · 全系统核心领域类图（总览）
 
 skinparam classAttributeIconSize 0
 skinparam shadowing false
 skinparam packageStyle rectangle
+skinparam nodesep 45
+skinparam ranksep 45
 skinparam class {
   BackgroundColor #F8FAFC
   BorderColor #1E3A5F
@@ -11,111 +13,128 @@ skinparam class {
   HeaderBackgroundColor #E2E8F0
 }
 
-package "01 账号与工作区协作" {
-  class User {
-    +id: String
-    +displayName: String
-  }
+package "账号与认证（UC01–UC02）" {
   class AuthIdentity {
     +provider: String
     +externalUserId: String
   }
-  class Workspace {
+  class User {
     +id: String
-    +title: String
-    +type: WorkspaceType
-    +status: WorkspaceStatus
-    --
-    +calcProgress(): Float
-    +hasPermission(user, action): Boolean
+    +displayName: String
+    +timezone: String
   }
-  class WorkspaceMember {
-    +role: MemberRole
-    +joinedAt: DateTime
-  }
-  class Invitation {
-    +initialRole: MemberRole
-    +status: InvitationStatus
-  }
-  abstract class WorkspaceResource {
-    +id: String
-    +title: String
+  class UserSession {
+    +sessionId: String
+    +expiresAt: DateTime
   }
 }
 
-package "02 任务管理" {
+package "个人规划：领域、项目、任务与个人日程（UC03–UC24）" {
+  class Area {
+    +id: String
+    +name: String
+    +sortOrder: Int
+  }
+  class PersonalProject {
+    +id: String
+    +title: String
+    +status: ProjectStatus
+    --
+    +calcProgress(): Float
+  }
+  class ProjectHeading {
+    +id: String
+    +title: String
+    +sortOrder: Int
+  }
   class Task {
+    +id: String
+    +title: String
     +isCompleted: Boolean
     +plannedDate: Date
     +dueDate: Date
+    +isSomeday: Boolean
   }
   class ChecklistItem {
+    +id: String
     +content: String
     +isChecked: Boolean
   }
   class Tag {
+    +id: String
     +name: String
   }
   class RecurrenceRule {
     +frequency: RecurrenceFrequency
-    +startDate: Date
+    +interval: Int
+    +isActive: Boolean
   }
-}
-
-package "03 资料与日程管理" {
-  class Resource {
-    +fileName: String
-    +fileSize: Long
-  }
-  class ResourceCategory {
-    +name: String
-  }
-  class ScheduleEvent {
+  class PersonalSchedule {
+    +id: String
+    +title: String
     +startTime: DateTime
     +endTime: DateTime
-    +version: Int
+    +isCompleted: Boolean
   }
 }
 
-package "04 今日看板与快速规划" {
-  class TodayBoardAggregator <<DomainService>>
-  class DatePlanQueryService <<DomainService>>
-  class QuickSearchService <<DomainService>>
-  class NaturalDateParser <<DomainService>>
+package "共享协作：共享项目与项目日程（UC31–UC39）" {
+  class SharedProject {
+    +id: String
+    +title: String
+    +createdAt: DateTime
+  }
+  class ProjectMembership {
+    +id: String
+    +role: ProjectMemberRole
+    +joinedAt: DateTime
+  }
+  class Invitation {
+    +id: String
+    +status: InvitationStatus
+    +createdAt: DateTime
+  }
+  class SharedSchedule {
+    +id: String
+    +title: String
+    +startTime: DateTime
+    +endTime: DateTime
+    +scope: ScheduleScope
+    +status: SharedScheduleStatus
+  }
+  class ScheduleRecipient {
+    +id: String
+    +addedAt: DateTime
+  }
 }
 
-' 01 内部关系
-User "1" *-- "1..*" AuthIdentity
-User "1" --> "0..*" Workspace : 拥有(个人)
-User "1" -- "0..*" WorkspaceMember
-Workspace "1" *-- "0..*" WorkspaceMember
-Workspace "1" *-- "0..*" Invitation
-Invitation ..> WorkspaceMember : 接受后创建
-Workspace "1" *-- "0..*" WorkspaceResource : BR01
+' 账号关系
+AuthIdentity "1..*" -right-* "1" User : 绑定
+User "1" *-right- "0..*" UserSession : 持有
 
-' 继承与跨模块归属
-WorkspaceResource <|-- Task
-WorkspaceResource <|-- Resource
-WorkspaceResource <|-- ScheduleEvent
+' 个人规划关系（对齐 SRS v0.3 与 BR01/BR02）
+User "1" *-- "0..*" Area : 拥有
+User "1" *-- "0..*" PersonalProject : 拥有
+User "1" *-- "0..*" Task : 拥有(含收件箱)
+User "1" *-- "0..*" PersonalSchedule : 拥有
 
-' 02 任务内部关系
-Task "1" *-- "0..*" ChecklistItem
-Task "0..*" -- "0..*" Tag
-Task "1" *-- "0..1" RecurrenceRule
+Area "0..1" o-- "0..*" PersonalProject : 归类
+PersonalProject "1" *-- "0..*" ProjectHeading : 分组
+PersonalProject "0..1" o-- "0..*" Task : 包含(收件箱可空)
+ProjectHeading "0..1" o-- "0..*" Task : 归属分组(BR01)
+Task "1" *-- "0..*" ChecklistItem : 核对清单(BR16)
+Task "0..*" -- "0..*" Tag : 标记
+PersonalProject "0..*" -- "0..*" Tag : 标记
+Task "1" *-- "0..1" RecurrenceRule : 重复规则(BR19)
 
-' 03 资料内部关系
-Workspace "1" *-- "0..*" ResourceCategory
-Resource "0..*" --> "0..1" ResourceCategory
-
-' 04 规划与搜索聚合依赖（BR14 不复制原记录）
-TodayBoardAggregator ..> Task
-TodayBoardAggregator ..> ScheduleEvent
-DatePlanQueryService ..> Task
-DatePlanQueryService ..> ScheduleEvent
-QuickSearchService ..> Task
-QuickSearchService ..> Tag
-QuickSearchService --> DatePlanQueryService
-NaturalDateParser ..> Task
-NaturalDateParser ..> ScheduleEvent
+' 共享项目与日程关系（对齐 SRS v0.3 与 BR03/BR08/BR09）
+User "1" -- "0..*" ProjectMembership : 担任成员
+SharedProject "1" *-- "1..*" ProjectMembership : 包含成员(BR08)
+SharedProject "1" *-- "0..*" Invitation : 发出邀请
+User "1" -- "0..*" Invitation : 发起/接收(BR09)
+SharedProject "1" *-- "0..*" SharedSchedule : 发布日程
+User "1" <-- "0..*" SharedSchedule : 发布者
+SharedSchedule "1" *-- "0..*" ScheduleRecipient : 定向接收名单(BR03)
+User "1" <-- "0..*" ScheduleRecipient : 接收成员
 
 @enduml
