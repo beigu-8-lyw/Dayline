@@ -1,4 +1,4 @@
-# Workspace — 个人任务管理软件
+# Dayline — 个人任务管理软件
 
 2026 年秋季《软件工程课程设计》项目仓库。
 
@@ -6,9 +6,9 @@
 
 ### 背景与目标
 
-**Workspace** 是一款轻量、简洁的**个人任务管理软件**，核心目标是**帮助用户规划一天的工作、管理个人项目**。
+**Dayline** 是一款轻量、简洁的**个人任务管理软件**，核心目标是**帮助用户规划一天的工作、管理个人项目**。
 
-在日常工作、学习与生活中，人往往同时推进多个项目并面对大量零散待办；传统重型管理工具信息过载，而简单备忘录又难以把长期项目拆解落到每天的执行上。本项目借鉴 GTD 与 Things 3 式的极简任务管理理念，聚焦个人效率提升：
+在日常工作、学习与生活中，人往往同时推进多个项目并面对大量零散待办；传统重型管理工具信息过载，而简单备忘录又难以把长期项目拆解落到每天的执行上。本项目聚焦极简、低干扰的个人任务管理理念，助力日常效率提升：
 
 - **规划一天的工作**：通过「收件箱（Inbox）/ 今天（Today）/ 即将到来（Upcoming）/ 随时（Anytime）/ 某天（Someday）/ 日志簿（Logbook）」六大智能视图，集中呈现当天需要完成的待办与固定日程，隐藏无关干扰，让用户打开应用即可专注当下。
 - **结构化管理个人项目**：按领域（如工作、家庭、兴趣）归类多个**项目（Project）**，每个项目自带**完成进度圆环**与目标说明；项目内部支持**分组标题（Headings）**拆解阶段、**标签筛选栏**快速过滤以及任务备注与核对清单。
@@ -78,8 +78,8 @@ scripts/       仓库卫生检查等工具
 ## 快速开始
 
 ```bash
-git clone https://github.com/beigu-8-lyw/workspace.git
-cd workspace
+git clone https://github.com/beigu-8-lyw/Dayline.git
+cd Dayline
 cp .env.example .env          # 填入本地配置，.env 不会入库
 git config core.hooksPath .githooks && chmod +x .githooks/pre-commit
 python3 scripts/check_repo.py  # 仓库卫生自检
