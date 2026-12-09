@@ -1,0 +1,53 @@
+@startuml
+title Dayline日程管理 · PersonalProject（个人项目）状态图
+
+skinparam shadowing false
+skinparam state {
+  BackgroundColor #F8FAFC
+  BorderColor #1E3A5F
+  ArrowColor #334155
+  StartColor #1E3A5F
+  EndColor #1E3A5F
+  AttributeFontColor #334155
+}
+
+[*] --> ACTIVE : createPersonalProject(title, desc, area) (UC04)\n[本人有效会话(BR02) ∧ title 非空(BR04) ∧ 所选领域属本人]\n/ status = ACTIVE, 初始无任务时显示空进度(BR17)
+
+state "ACTIVE（活跃）" as ACTIVE {
+  [*] --> NoArea : [area == null]
+  [*] --> InArea : [area != null]
+
+  state "无分区项目（NoArea）" as NoArea
+  NoArea : entry / 展示于侧边栏无分区活跃项目列表（UC03）
+
+  state "已归属领域（InArea）" as InArea
+  InArea : entry / 展示于所属 Area 分区下（UC03）
+
+  NoArea --> InArea : updateInfo(area != null) (UC06)\n[area 归属本人] / 保持原分组与任务不变
+  InArea --> NoArea : updateInfo(area == null) (UC06) ∨\n所属 Area 被删除(UC08 / BR11)\n/ 项目保留在无分区列表
+  InArea --> InArea : updateInfo(切换其他领域) (UC06)\n/ 原分组与任务继续属于本项目
+}
+
+ACTIVE : do / 编辑标题与目标说明(UC06)、绑定或解绑标签(UC15)
+ACTIVE : do / 管理项目内分组标题(UC09，删含任务分组按用户确认处理，BR11)
+ACTIVE : do / 所属任务完成、撤销、移动或删除时实时刷新进度圆环 calcProgress()（BR17）
+
+state "COMPLETED（已完成）" as COMPLETED
+COMPLETED : entry / status = COMPLETED, completedAt = now
+COMPLETED : entry / 退出活跃项目列表，在日志簿保留历史与关联任务查阅入口（UC07 / UC30 / BR17）
+
+state "ARCHIVED（已归档）" as ARCHIVED
+ARCHIVED : entry / status = ARCHIVED
+ARCHIVED : entry / 退出活跃项目列表，在日志簿保留归档历史与关联任务查阅入口（UC07 / UC30 / BR17）
+
+ACTIVE --> COMPLETED : markCompleted() (UC07)\n[本人归属(BR02)]
+ACTIVE --> ARCHIVED : archive() (UC07)\n[本人归属(BR02)]
+
+COMPLETED --> [*]
+ARCHIVED --> [*]
+
+note bottom of ACTIVE
+  BR01 / BR02: 个人项目严格归属单一账号，与共享项目（SharedProject）相互独立
+  BR12: 标题为空或选择他人领域时拒绝保存并保留原状态
+end note
+@enduml
