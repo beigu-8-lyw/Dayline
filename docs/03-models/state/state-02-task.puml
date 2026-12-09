@@ -1,5 +1,5 @@
 @startuml
-title Task（工作区待办任务）状态图
+title Dayline日程管理 · Task（个人待办任务）状态图
 
 skinparam shadowing false
 skinparam state {
@@ -11,47 +11,70 @@ skinparam state {
   AttributeFontColor #334155
 }
 
-[*] --> Pending : 创建任务 (UC10)\n[具维护权限 ∧ title 非空(BR04) ∧ 日期合法(BR06)]\n/ isCompleted = false (BR05), 刷新进度圆环(BR17)
+[*] --> Pending : 创建任务 (UC11 / UC29)\n[本人有效会话(BR02) ∧ title 非空(BR04) ∧ 日期合法(BR06)]\n/ isCompleted = false (BR05), 刷新项目进度或收件箱计数(BR17)
 
 state "未完成（Pending）" as Pending {
-  [*] --> Unscheduled : [plannedDate == null ∧ dueDate == null]
+  [*] --> Inbox : [project == null ∧ !isSomeday]\n快速收集至收件箱(UC29)
+  [*] --> Anytime : [project != null ∧ plannedDate == null ∧ dueDate == null ∧ !isSomeday]
   [*] --> Scheduled : [plannedDate != null ∨ dueDate != null]
 
-  state "未排期（Unscheduled）" as Unscheduled
-  Unscheduled : entry / 仅在所属工作区任务列表展示
+  state "收件箱（Inbox）" as Inbox
+  Inbox : entry / 无项目归属待办，计入收件箱待整理数（BR01 / UC29）
+
+  state "随时（Anytime）" as Anytime
+  Anytime : entry / 归属个人项目且活跃未排期，纳入「随时」视图（UC30）
 
   state "已排期（Scheduled）" as Scheduled
-  Scheduled : entry / 纳入日期规划与「今天」看板聚合（BR13）
+  Scheduled : entry / 纳入「今天」「即将到来」或「截止」视图聚合（BR13 / UC25–UC26）
 
   state "已逾期（Overdue）" as Overdue
-  Overdue : entry / 截止日期已过且未完成，在计划与截止视图高亮提示
+  Overdue : entry / dueDate < today 且未完成，计入今日临期/逾期角标（BR13）
 
-  Unscheduled --> Scheduled : setDates(UC34)\n[plannedDate <= dueDate (BR06)]
-  Scheduled --> Unscheduled : 清空计划与截止日期
+  state "某天（Someday）" as Someday
+  Someday : entry / isSomeday = true，暂缓事项移出活跃执行视图（UC30）
+
+  Inbox --> Anytime : moveTo(project, heading) (UC19/UC29)\n[目标项目与分组归属合法(BR01)]
+  Inbox --> Scheduled : setDates(UC28/UC29)\n[可保留无项目并排期, plannedDate <= dueDate(BR06)]
+  Inbox --> Someday : markSomeday(true) (UC29/UC30)
+
+  Anytime --> Scheduled : setDates(UC28)\n[用户确认日期(BR15) ∧ plannedDate <= dueDate(BR06)]
+  Anytime --> Someday : markSomeday(true) (UC30)
+
+  Scheduled --> Anytime : 清空日期\n[project != null]
+  Scheduled --> Inbox : 清空日期\n[project == null]
   Scheduled --> Overdue : 跨自然日\n[dueDate != null ∧ today > dueDate]
-  Overdue --> Scheduled : setDates(UC34)\n[重设 dueDate >= today ∧ plannedDate <= dueDate]
+  Scheduled --> Someday : markSomeday(true) (UC30)
+
+  Overdue --> Scheduled : setDates(UC28)\n[重设 dueDate >= today ∧ plannedDate <= dueDate]
+
+  Someday --> Anytime : markSomeday(false) (UC30)\n[重新激活 ∧ project != null ∧ 无排期]
+  Someday --> Inbox : markSomeday(false) (UC30)\n[重新激活 ∧ project == null ∧ 无排期]
+  Someday --> Scheduled : setDates(UC28)\n[重新激活并排期]
 }
 
-Pending : do / updateDetails(UC11)、管理标签(UC32)、设置重复规则(UC35)
-Pending : do / ChecklistItem.toggleCheck(UC33)（全选不自动完成任务，BR16）
+Pending : do / updateDetails(UC12)、bindTag/unbindTag(UC15)、setRecurrence(UC17)
+Pending : do / ChecklistItem.toggleCheck(UC16)（全选检查项不自动完成任务，BR16）
+Pending : do / 重复提交未完成目标状态保持原结果（BR05）
 
 state "已完成（Completed）" as Completed
-Completed : entry / isCompleted = true, completedAt = now, 刷新工作区进度圆环(BR17)
-Completed : do / 若存在启用中的 RecurrenceRule，防同周期重复生成下一期任务（BR19）
+Completed : entry / isCompleted = true, completedAt = now
+Completed : entry / 同步日志簿(UC30)并刷新项目进度圆环(BR17 / AT-NFR02-01)
+Completed : do / 若存在启用中的 RecurrenceRule，同周期至多生成一条下一期实例（BR19 / AT-NFR02-03）
 
 state "已删除（Deleted）" as Deleted
-Deleted : entry / 从工作区移除记录并重算进度圆环（BR17）
+Deleted : entry / 移除原记录，刷新项目进度、智能视图与搜索结果（UC14 / BR14 / BR17）
 
-Pending --> Completed : toggleComplete() (UC12)\n[具维护权限(NFR01)]
-Completed --> Pending : toggleComplete() (UC12)\n[撤销完成 ∧ 具维护权限] / isCompleted = false, completedAt = null
+Pending --> Completed : toggleComplete() (UC13)\n[本人归属(BR02)]
+Completed --> Completed : 重复标记完成\n/ 幂等保留既有完成状态与时间（BR05）
+Completed --> Pending : toggleComplete() (UC13)\n[撤销完成] / isCompleted = false, completedAt = null,\n按原归属与计划重新呈现（BR05 / BR17）
 
-Pending --> Deleted : delete() (UC13)\n[经二次确认(BR11) ∧ 具维护权限]
-Completed --> Deleted : delete() (UC13)\n[经二次确认(BR11) ∧ 具维护权限]
+Pending --> Deleted : delete() (UC14)\n[显示影响并确认(BR11)]
+Completed --> Deleted : delete() (UC14)\n[显示影响并确认(BR11)]
 
 Deleted --> [*]
 
 note bottom of Pending
-  BR01: 编辑与状态切换均不改变任务所属 Workspace
-  BR11: 删除取消时保持原状态不变
+  BR14: 「今天」、项目详情、收件箱、随时、某天与日志簿均读取同一原记录
+  BR15: 自然语言日期歧义或无法识别时提示重输，原日期与状态保留不变
 end note
 @enduml
