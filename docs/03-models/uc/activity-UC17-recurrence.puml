@@ -1,0 +1,48 @@
+@startuml
+title Dayline日程管理 · UC17 设置与触发重复任务活动图
+
+skinparam shadowing false
+skinparam activity {
+  BackgroundColor #F8FAFC
+  BorderColor #1E3A5F
+  ArrowColor #334155
+  DiamondBackgroundColor #FFFBEB
+  DiamondBorderColor #B45309
+}
+skinparam swimlane {
+  BorderColor #64748B
+  TitleBackgroundColor #E2E8F0
+}
+
+|个人任务所有者|
+start
+:打开本人任务，配置重复规则\n（频率：日/周/月/年、间隔、起始与可选结束日期）;
+:提交保存重复规则;
+
+|Dayline日程管理|
+:校验账号归属（BR02）、间隔为正整数、\n结束日期不早于起始日期及任务日期有效（BR06 / BR19）;
+if (规则校验通过？) then (否)
+  :拒绝保存并提示修正，保留原数据（BR12）;
+  stop
+else (是)
+  :保存并启用关联重复规则;
+endif
+
+|Dayline日程管理|
+:到达下一周期定时触发\n或用户完成当前期任务（UC13）;
+if (规则仍启用且未超过结束日期？) then (已停用或超期)
+  :停止生成后续实例，保留已生成历史任务（BR19）;
+  stop
+else (有效)
+  :依据规则计算下一期计划日期;
+  :检查目标周期是否已存在等价任务实例（UC-NF-02）;
+  if (该周期是否已生成实例？) then (已存在)
+    :幂等跳过，复用已有实例，不重复创建（BR19 / AT-NFR02-03）;
+    stop
+  else (尚未生成)
+    :创建一条未完成的下一期任务实例\n（继承所属项目、分组、标题、备注、标签与核对清单模板）;
+    :同步刷新项目进度与日期规划视图（BR14 / BR17）;
+    stop
+  endif
+endif
+@enduml
