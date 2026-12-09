@@ -1,0 +1,40 @@
+@startuml
+title Dayline · 账号、领域与项目
+left to right direction
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam defaultFontName STHeiti
+
+actor "未登录访客" as Guest
+actor "个人任务所有者" as Owner
+actor "第三方认证服务" as Auth
+
+rectangle "Dayline日程管理" {
+  package "账号管理" {
+    usecase "UC01 第三方登录" as UC01
+    usecase "UC02 退出登录" as UC02
+  }
+  package "领域分区与项目管理" {
+    usecase "UC03 浏览领域与项目列表" as UC03
+    usecase "UC04 创建个人项目" as UC04
+    usecase "UC05 查看项目详情" as UC05
+    usecase "UC06 编辑项目信息" as UC06
+    usecase "UC07 完成或归档项目" as UC07
+    usecase "UC08 管理领域分区" as UC08
+    usecase "UC09 管理项目内分组标题" as UC09
+  }
+}
+
+Guest -- UC01
+UC01 -- Auth
+Owner -- UC02
+Owner -- UC03
+Owner -- UC04
+Owner -- UC05
+Owner -- UC06
+Owner -- UC07
+Owner -- UC08
+Owner -- UC09
+
+caption UC-NF-01 要求服务端核验身份与个人资源归属。
+@enduml
