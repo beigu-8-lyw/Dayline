@@ -1,0 +1,46 @@
+@startuml
+title Dayline日程管理 · UC35 / UC39 共享项目发布日程活动图
+
+skinparam shadowing false
+skinparam activity {
+  BackgroundColor #F8FAFC
+  BorderColor #1E3A5F
+  ArrowColor #334155
+  DiamondBackgroundColor #FFFBEB
+  DiamondBorderColor #B45309
+}
+skinparam swimlane {
+  BorderColor #64748B
+  TitleBackgroundColor #E2E8F0
+}
+
+|共享项目成员（发起者 / 参与者）|
+start
+:打开共享项目，填写日程标题、开始时间与结束时间;
+if (选择发布范围？) then (全体成员（UC35）)
+  :选择「全体成员」并提交发布;
+else (指定成员（UC39）)
+  :从当前项目有效成员中选取一名或多名接收人并提交;
+endif
+
+|Dayline日程管理|
+:实时校验操作者有效成员资格（BR03 / BR10）;
+:校验标题非空（BR04）与结束时间 > 开始时间（BR07）;
+if (发布范围为指定成员？) then (是（UC39）)
+  :校验接收名单非空、全部为本项目有效成员并去重（BR03）;
+else (否（UC35）)
+endif
+
+if (权限、字段与名单校验全部通过？) then (否)
+  :拒绝发布并提示修正原因，保留原日程列表（BR12）;
+  stop
+else (是)
+  :保存一条项目日程记录（绑定发布者、发布范围及定向接收名单）;
+  if (发布范围？) then (全体成员)
+    :对当前项目全体有效成员开放查看与维护\n（UC34 / UC36 / UC37 / UC38）;
+  else (指定成员)
+    :仅对有效发布者及指定接收人开放查看与维护；\n范围外成员（含未入选发起者）列表过滤且请求被拒（AT-NFR01-03）;
+  endif
+  stop
+endif
+@enduml
