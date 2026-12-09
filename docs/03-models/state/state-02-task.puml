@@ -1,0 +1,57 @@
+@startuml
+title Task（工作区待办任务）状态图
+
+skinparam shadowing false
+skinparam state {
+  BackgroundColor #F8FAFC
+  BorderColor #1E3A5F
+  ArrowColor #334155
+  StartColor #1E3A5F
+  EndColor #1E3A5F
+  AttributeFontColor #334155
+}
+
+[*] --> Pending : 创建任务 (UC10)\n[具维护权限 ∧ title 非空(BR04) ∧ 日期合法(BR06)]\n/ isCompleted = false (BR05), 刷新进度圆环(BR17)
+
+state "未完成（Pending）" as Pending {
+  [*] --> Unscheduled : [plannedDate == null ∧ dueDate == null]
+  [*] --> Scheduled : [plannedDate != null ∨ dueDate != null]
+
+  state "未排期（Unscheduled）" as Unscheduled
+  Unscheduled : entry / 仅在所属工作区任务列表展示
+
+  state "已排期（Scheduled）" as Scheduled
+  Scheduled : entry / 纳入日期规划与「今天」看板聚合（BR13）
+
+  state "已逾期（Overdue）" as Overdue
+  Overdue : entry / 截止日期已过且未完成，在计划与截止视图高亮提示
+
+  Unscheduled --> Scheduled : setDates(UC34)\n[plannedDate <= dueDate (BR06)]
+  Scheduled --> Unscheduled : 清空计划与截止日期
+  Scheduled --> Overdue : 跨自然日\n[dueDate != null ∧ today > dueDate]
+  Overdue --> Scheduled : setDates(UC34)\n[重设 dueDate >= today ∧ plannedDate <= dueDate]
+}
+
+Pending : do / updateDetails(UC11)、管理标签(UC32)、设置重复规则(UC35)
+Pending : do / ChecklistItem.toggleCheck(UC33)（全选不自动完成任务，BR16）
+
+state "已完成（Completed）" as Completed
+Completed : entry / isCompleted = true, completedAt = now, 刷新工作区进度圆环(BR17)
+Completed : do / 若存在启用中的 RecurrenceRule，防同周期重复生成下一期任务（BR19）
+
+state "已删除（Deleted）" as Deleted
+Deleted : entry / 从工作区移除记录并重算进度圆环（BR17）
+
+Pending --> Completed : toggleComplete() (UC12)\n[具维护权限(NFR01)]
+Completed --> Pending : toggleComplete() (UC12)\n[撤销完成 ∧ 具维护权限] / isCompleted = false, completedAt = null
+
+Pending --> Deleted : delete() (UC13)\n[经二次确认(BR11) ∧ 具维护权限]
+Completed --> Deleted : delete() (UC13)\n[经二次确认(BR11) ∧ 具维护权限]
+
+Deleted --> [*]
+
+note bottom of Pending
+  BR01: 编辑与状态切换均不改变任务所属 Workspace
+  BR11: 删除取消时保持原状态不变
+end note
+@enduml
