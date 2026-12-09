@@ -5,30 +5,29 @@
 | 目录 | 内容 | 对应交付物 |
 |---|---|---|
 | [01-charter](01-charter/) | 项目章程、过程模型选型论证 | ① 项目章程 |
-| [02-requirements](02-requirements/) | SRS、访谈纪要、变更记录、追溯矩阵 | ② 需求规约与变更记录 |
-| [03-models](03-models/) | 用例图、类图（CRC）、状态图 | ③ 需求分析模型包 |
+| [02-requirements](02-requirements/) | Dayline日程管理 SRS（v0.3）、变更记录、访谈纪要 | ② 需求规约与变更记录 |
+| [03-models](03-models/) | 用例图与活动图、领域类图（CRC）、关键类状态图 | ③ 需求分析模型包 |
 | [04-design](04-design/) | 概要设计、详细设计、评审单 | ④ 设计规约与评审单 |
 | [05-test](05-test/) | 测试计划、用例、报告 | ⑥ 测试计划与报告 |
 | [06-iteration](06-iteration/) | 迭代计划、回顾报告 | ⑦ 迭代计划与回顾 |
 | [07-ai](07-ai/) | AI 使用报告、关卡记录 | ⑨ AI 使用报告 |
 | [08-deploy](08-deploy/) | 部署说明、演示脚本 | ⑧ 部署系统与演示脚本 |
 
-## 已有文档
+## 核心文档
 
 - [过程模型选型论证](01-charter/过程模型选型论证.md) —— 结论：用例驱动的增量迭代（Scrum 剪裁 + 用例驱动 + 规格先行）
-- [需求规约](02-requirements/需求规约.md) —— SRS：33 条功能需求、18 条非功能需求、11 条业务规则，覆盖 v0.1–v0.3
-- [用例规约](02-requirements/用例规约.md) —— 26 个用例（23 功能 + 3 非功能），含主流程、扩展流与验收标准
-- [访谈纪要](02-requirements/访谈纪要.md) —— 访谈提纲与模板（待真人访谈填写）
-- [变更记录](02-requirements/变更记录.md) —— 变更流程、基线台账
-- [追溯矩阵](02-requirements/追溯矩阵.md) —— 需求 ↔ 用例 ↔ 增量 ↔ 设计 ↔ 测试
+- [Dayline日程管理软件需求规格说明书（SRS v0.3）](02-requirements/Dayline-SRS-v0.3.docx) —— 39 个功能用例（`UC01–UC39`）、2 项非功能验收用例（`UC-NF-01/02`）、19 条业务规则（`BR01–BR19`），覆盖 `v0.1–v0.3`
+- [变更记录](02-requirements/变更记录.md) —— 变更流程、基线台账（`BL-0.3`）与变更日志（`CHG-001`、`CHG-002`）
+- [访谈纪要](02-requirements/访谈纪要.md) —— 干系人访谈提纲与记录模板
+- [需求分析模型包](03-models/) —— [用例图与活动图](03-models/uc/README.md) · [领域类图与 CRC](03-models/class/README.md) · [关键类状态图](03-models/state/README.md)
 - [GitHub 上传与提交规范](GitHub上传与提交规范.md) —— 分支、PR、Issue、大文件、密钥处理
 
 ## 图的存放约定
 
 ```
-03-models/uc/      UC-01.puml + UC-01.png
-03-models/class/   类图
-03-models/state/   状态图
+03-models/uc/      用例图（UC-*.puml/.png）与细化用例活动图（activity-*.puml/.png）
+03-models/class/   领域类图（class-*.puml/.png）与 CRC 卡（CRC-*.md）
+03-models/state/   关键类状态图（state-*.puml/.png）
 ```
 
 每张图一个 PR；源文件与导出图同一次提交；文件名与 SRS 中的编号一致。
