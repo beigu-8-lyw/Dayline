@@ -1,0 +1,111 @@
+@startuml
+title Dayline日程管理 · 个人日程与共享项目日程模块类图
+
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam packageStyle rectangle
+skinparam nodesep 45
+skinparam ranksep 45
+skinparam class {
+  BackgroundColor #F8FAFC
+  BorderColor #1E3A5F
+  ArrowColor #334155
+  HeaderBackgroundColor #E2E8F0
+}
+skinparam enum {
+  BackgroundColor #FFFBEB
+  BorderColor #B45309
+}
+
+package "上游边界" {
+  class User {
+    +id: String
+    +displayName: String
+    +timezone: String
+  }
+  class SharedProject {
+    +id: String
+    +title: String
+    --
+    +isActiveMember(user: User): Boolean
+  }
+}
+
+package "个人日程（UC20–UC24）" {
+  class PersonalSchedule {
+    +id: String
+    +title: String
+    +description: String
+    +startTime: DateTime
+    +endTime: DateTime
+    +isCompleted: Boolean
+    +completedAt: DateTime
+    +createdAt: DateTime
+    +updatedAt: DateTime
+    --
+    +validateTimeRange(): Boolean
+    +update(title, start, end, desc): void
+    +markCompleted(): void
+    +intersectsDate(date: Date, tz: String): Boolean
+    +delete(): void
+  }
+}
+
+package "共享项目日程（UC34–UC39）" {
+  enum ScheduleScope {
+    ALL_MEMBERS
+    TARGETED_MEMBERS
+  }
+
+  enum SharedScheduleStatus {
+    PUBLISHED
+    COMPLETED
+    CANCELLED
+  }
+
+  class SharedSchedule {
+    +id: String
+    +title: String
+    +startTime: DateTime
+    +endTime: DateTime
+    +scope: ScheduleScope
+    +status: SharedScheduleStatus
+    +completedAt: DateTime
+    +cancelledAt: DateTime
+    +createdAt: DateTime
+    +updatedAt: DateTime
+    --
+    +validateTimeRange(): Boolean
+    +canAccess(user: User): Boolean
+    +update(operator: User, title, start, end): void
+    +cancel(operator: User): void
+    +markCompleted(operator: User): void
+  }
+
+  class ScheduleRecipient {
+    +id: String
+    +addedAt: DateTime
+  }
+}
+
+User "1" *-- "0..*" PersonalSchedule : 拥有(BR01/BR02)
+SharedProject "1" *-- "0..*" SharedSchedule : 归属共享项目(BR01)
+User "1" <-- "0..*" SharedSchedule : 发布者(publisher)
+SharedSchedule "1" *-- "0..*" ScheduleRecipient : 定向接收名单(BR03)
+User "1" <-- "0..*" ScheduleRecipient : 接收成员(去重非空)
+SharedSchedule ..> ScheduleScope
+SharedSchedule ..> SharedScheduleStatus
+
+note bottom of PersonalSchedule
+  BR07: 结束须晚于开始；手动标记完成，重复标记保留原记录
+  BR13: 跨午夜日程在其相交的两个自然日均可查到(AT-UC20)
+end note
+
+note bottom of SharedScheduleStatus
+  BR03 / BR10: 列表、详情与维护一致校验成员资格及发布范围
+  - ALL_MEMBERS: 项目全体有效成员可查看、修改、取消与完成
+  - TARGETED_MEMBERS: 仅有效发布者与去重后的有效接收人可访问(AT-NFR01-03)
+  - CANCELLED 后退出有效列表并拒绝完成请求(BR07)
+end note
+
+@enduml
