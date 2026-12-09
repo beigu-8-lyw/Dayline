@@ -1,0 +1,45 @@
+@startuml
+title Workspace（工作区）状态图
+
+skinparam shadowing false
+skinparam state {
+  BackgroundColor #F8FAFC
+  BorderColor #1E3A5F
+  ArrowColor #334155
+  StartColor #1E3A5F
+  EndColor #1E3A5F
+  AttributeFontColor #334155
+}
+
+[*] --> ACTIVE : createPersonalWorkspace(UC04) /\ncreateSharedWorkspace(UC05)\n[title 非空(BR04)] / 绑定唯一初始所有者(BR08)
+
+state "ACTIVE（活跃）" as ACTIVE {
+  state "个人私有模式（PERSONAL）" as PersonalMode
+  PersonalMode : do / 仅本人可访问与维护任务、资料、日程（BR02）
+
+  state "多人协作模式（SHARED）" as SharedMode
+  SharedMode : do / 按 WorkspaceMember 角色授权访问（BR03 / NFR01）
+  SharedMode : do / 邀请、修改角色、移除成员（UC24–UC27，须满足 BR08 / BR10）
+
+  [*] --> PersonalMode : [type == PERSONAL]
+  [*] --> SharedMode : [type == SHARED]
+}
+
+ACTIVE : do / updateInfo(UC07) [所有者权限 ∧ title 非空(BR04)]
+ACTIVE : do / 任务/资料/日程增删改查（UC09–UC23），动态计算 calcProgress()(BR17)
+
+state "ARCHIVED（已归档，UC08 待确认）" as ARCHIVED
+ARCHIVED : entry / 移出活跃工作区列表，停止日常任务与日程活跃维护
+ARCHIVED : do / 保留历史只读记录，不破坏既有资源归属（BR01）
+
+ACTIVE --> ARCHIVED : archive() (UC08)\n[操作者为工作区所有者(NFR01)]
+
+ARCHIVED --> [*]
+
+note right of ACTIVE
+  关键不变量：
+  - BR08: 共享工作区始终至少存在 1 名 OWNER，
+    试图降权或移除最后一名所有者时拒绝操作
+  - BR10: 成员被移除或降权后，后续访问立即按新权限校验
+end note
+@enduml
