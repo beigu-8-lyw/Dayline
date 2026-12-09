@@ -1,0 +1,27 @@
+@startuml
+title Dayline · 个人日程
+left to right direction
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam defaultFontName STHeiti
+
+actor "个人任务所有者" as Owner
+
+rectangle "Dayline日程管理" {
+  package "个人日程" {
+    usecase "UC20 查看个人日程" as UC20
+    usecase "UC21 创建个人日程" as UC21
+    usecase "UC22 编辑个人日程" as UC22
+    usecase "UC23 删除个人日程" as UC23
+    usecase "UC24 标记个人日程完成" as UC24
+  }
+}
+
+Owner -- UC20
+Owner -- UC21
+Owner -- UC22
+Owner -- UC23
+Owner -- UC24
+
+caption 个人日程按日期聚合至「今天」与「即将到来」。
+@enduml
