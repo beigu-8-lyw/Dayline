@@ -42,6 +42,16 @@
 | 04 | 共享工作区成员管理（UC24–UC28） | [PlantUML](UC-04-members.puml) | [PNG](UC-04-members.png) |
 | 05 | 今日看板与快速规划（UC29–UC35） | [PlantUML](UC-05-planning.puml) | [PNG](UC-05-planning.png) |
 
+## 细化用例活动图
+
+对应[用例规约](../../02-requirements/用例规约.md)中选定的 3 个重点细化用例，补充泳道活动图以明确跨角色交互与异常/并发分支：
+
+| 用例编号 | 细化主题 | 覆盖分支与规则 | 源文件 | 预览 |
+|---|---|---|---|---|
+| UC01 | 第三方登录 | 已有会话（1a）、取消授权（4a）、凭据校验失败（5a）、首次建号绑定、NFR01 / BR12 | [PlantUML](activity-UC01-login.puml) | [PNG](activity-UC01-login.png) |
+| UC22 | 编辑日程（含共享并发冲突） | 已删除（5a）、降权/移除（3b）、字段与时间校验（3a）、乐观锁并发冲突与重载重试（4a / NFR02）、BR04 / BR07 / BR10 | [PlantUML](activity-UC22-schedule-edit.puml) | [PNG](activity-UC22-schedule-edit.png) |
+| UC24 | 邀请成员 | 非所有者拦截（3a）、用户/角色非法（3b）、重复成员或待处理邀请拦截（4a）、待处理未授权边界（BR09 / NFR01） | [PlantUML](activity-UC24-invite-member.puml) | [PNG](activity-UC24-invite-member.png) |
+
 ## 功能用例清单
 
 以下表中的「内容查看者」「内容维护者」分别概括权限矩阵中的读权限角色和写权限角色，不新增实际账号角色。同一用例可在不同增量中由个人场景扩展至共享场景。
