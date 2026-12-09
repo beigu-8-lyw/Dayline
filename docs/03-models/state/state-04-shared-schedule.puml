@@ -1,0 +1,53 @@
+@startuml
+title Dayline日程管理 · SharedSchedule（共享项目日程）状态图
+
+skinparam shadowing false
+skinparam state {
+  BackgroundColor #F8FAFC
+  BorderColor #1E3A5F
+  ArrowColor #334155
+  StartColor #1E3A5F
+  EndColor #1E3A5F
+  AttributeFontColor #334155
+}
+
+[*] --> PUBLISHED : 发布项目日程 (UC35 / UC39)\n[操作者为项目有效成员(BR08) ∧ title 非空(BR04)\n∧ endTime > startTime(BR07)]\n/ status = PUBLISHED, 绑定归属项目与发布者
+
+state "PUBLISHED（已发布・有效）" as PUBLISHED {
+  [*] --> AllMembers : [scope == ALL_MEMBERS] (UC35)
+  [*] --> TargetedMembers : [scope == TARGETED_MEMBERS] (UC39)\n[定向接收人均属本项目有效成员 ∧ 非空去重(BR03)]
+
+  state "全体成员可见（ALL_MEMBERS）" as AllMembers
+  AllMembers : do / 项目全体有效成员（发起者与参与者）\n均可查看、修改、取消与完成（AT-NFR01-02）
+
+  state "定向成员可见（TARGETED_MEMBERS）" as TargetedMembers
+  TargetedMembers : do / 仅有效发布者与去重后的有效接收人\n可查看、修改、取消与完成（BR03 / AT-NFR01-03）
+}
+
+PUBLISHED : do / update(title, start, end) (UC36) [具访问权限 ∧ 时间合法(BR07)]\n/ 作用于原记录，保留原标识、项目归属与发布范围（BR10）
+
+state "COMPLETED（已完成）" as COMPLETED
+COMPLETED : entry / status = COMPLETED, completedAt = now
+COMPLETED : do / 列表与详情同步显示已完成状态，继续维持原发布范围控制（AT-NFR02-04）
+
+state "CANCELLED（已取消）" as CANCELLED
+CANCELLED : entry / status = CANCELLED, cancelledAt = now
+CANCELLED : entry / 同步退出共享项目有效日程列表（UC37 / BR07）
+CANCELLED : do / 拒绝后续标记完成请求并保留已取消状态（BR07 / BR12）
+
+PUBLISHED --> COMPLETED : markCompleted(operator) (UC38)\n[operator 具当前有效成员资格与范围权限(BR03 / BR10)]
+COMPLETED --> COMPLETED : 重复 markCompleted(operator) (UC38)\n/ 幂等保留既有完成状态与时间（BR07）
+
+PUBLISHED --> CANCELLED : cancel(operator) (UC37)\n[经目标确认(BR11) ∧ operator 具成员资格与范围权限(BR03)]
+COMPLETED --> CANCELLED : cancel(operator) (UC37)\n[经目标确认(BR11) ∧ operator 具成员资格与范围权限(BR03)]
+
+COMPLETED --> [*]
+CANCELLED --> [*]
+
+note bottom of PUBLISHED
+  安全与一致性约束（NFR01 / BR03 / BR10）：
+  - 每次查看、修改、取消与完成均实时校验当前项目成员资格与发布范围
+  - 未被选中的项目成员（含未入选的发起者）无法查看或维护定向日程（AT-NFR01-03）
+  - 项目外用户及受邀未接受用户的所有请求一律拒绝（AT-NFR01-02）
+end note
+@enduml
