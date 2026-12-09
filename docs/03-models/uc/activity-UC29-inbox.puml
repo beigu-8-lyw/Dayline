@@ -1,0 +1,53 @@
+@startuml
+title Dayline日程管理 · UC29 快速收集至收件箱并整理归类活动图
+
+skinparam shadowing false
+skinparam activity {
+  BackgroundColor #F8FAFC
+  BorderColor #1E3A5F
+  ArrowColor #334155
+  DiamondBackgroundColor #FFFBEB
+  DiamondBorderColor #B45309
+}
+skinparam swimlane {
+  BorderColor #64748B
+  TitleBackgroundColor #E2E8F0
+}
+
+|个人任务所有者|
+start
+:从收件箱入口或快捷键快速输入标题及可选备注;
+:提交收集;
+
+|Dayline日程管理|
+if (标题去除首尾空白后非空？（BR04）) then (否)
+  :提示输入有效标题，不创建记录（BR12）;
+  stop
+else (是)
+  :保存为初始未完成的无项目待办（BR01 / BR05）;
+  :刷新收件箱列表与侧边栏角标计数;
+endif
+
+|个人任务所有者|
+:稍后打开「收件箱」并选中待整理任务;
+if (整理方式？) then (归入项目或分组)
+  :通过 UC19 选择目标个人项目及可选分组;
+  :可选通过 UC28 设日期、UC15 加标签;
+else (仅排期或标为「某天」)
+  |个人任务所有者|
+  :保留无项目归属，通过 UC28 设日期或标为「某天」;
+endif
+:提交整理结果;
+
+|Dayline日程管理|
+:校验目标位置可用（BR01/BR02）与日期解析明确无歧义（BR06/BR15）;
+if (位置与日期校验通过？) then (否)
+  :拒绝提交并提示原因，任务保留在收件箱原状态（BR12）;
+  stop
+else (是)
+  :更新同一原任务记录的归属与排期（BR14，不创建副本）;
+  :从收件箱移出该项并更新收件箱计数;
+  :同步刷新目标项目进度圆环（BR17）与「今天/即将到来/某天」视图;
+  stop
+endif
+@enduml
