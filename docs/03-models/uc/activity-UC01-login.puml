@@ -1,0 +1,64 @@
+@startuml
+title UC01 第三方登录活动图
+
+skinparam shadowing false
+skinparam activity {
+  BackgroundColor #F8FAFC
+  BorderColor #1E3A5F
+  ArrowColor #334155
+  DiamondBackgroundColor #FFFBEB
+  DiamondBorderColor #B45309
+}
+skinparam swimlane {
+  BorderColor #64748B
+  TitleBackgroundColor #E2E8F0
+}
+
+|未登录用户|
+start
+:访问系统受保护页面;
+
+|工作区管理系统|
+if (已持有有效登录会话？) then (是（1a）)
+  :直接跳转至「今天」看板;
+  stop
+else (否)
+  :引导至登录界面;
+endif
+
+|未登录用户|
+:选择第三方登录方式;
+
+|工作区管理系统|
+:生成防伪造 state 参数;
+:重定向至第三方认证服务;
+
+|第三方认证服务|
+:展示授权页面并等待用户确认;
+if (用户确认授权？) then (取消/拒绝（4a）)
+  :回调返回取消授权结果;
+  |工作区管理系统|
+  :不建立登录会话，返回登录界面并提示重试（BR12）;
+  stop
+else (确认授权)
+  |第三方认证服务|
+  :返回认证凭据与 state 参数回调系统;
+endif
+
+|工作区管理系统|
+:校验 state 参数与第三方认证凭据（NFR01）;
+if (凭据有效且服务可用？) then (否（5a）)
+  :拒绝登录，隐藏内部异常详情，提示稍后重试（BR12）;
+  stop
+else (是)
+  :按 AuthIdentity 查找已绑定系统账号;
+  if (是否首次登录？) then (是)
+    :自动创建 User 账号并绑定 AuthIdentity;
+  else (否)
+    :关联已有 User 账号;
+  endif
+  :创建有效登录会话 UserSession;
+  :默认跳转至「今天」看板;
+  stop
+endif
+@enduml
