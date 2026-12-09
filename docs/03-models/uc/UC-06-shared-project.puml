@@ -1,0 +1,42 @@
+@startuml
+title Dayline · 共享项目与日程
+left to right direction
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam defaultFontName STHeiti
+
+actor "已登录用户" as User
+actor "共享项目成员" as Member <<abstract>>
+actor "共享项目参与者" as Participant
+actor "共享项目发起者" as Founder
+
+rectangle "Dayline日程管理" {
+  package "共享项目与成员" {
+    usecase "UC31 创建共享项目" as UC31
+    usecase "UC32 邀请成员" as UC32
+    usecase "UC33 接受邀请并加入项目" as UC33
+  }
+  package "项目日程" {
+    usecase "UC34 查看项目日程" as UC34
+    usecase "UC35 向全体成员发布共享日程" as UC35
+    usecase "UC36 修改已发布日程" as UC36
+    usecase "UC37 取消已发布日程" as UC37
+    usecase "UC38 标记项目日程完成" as UC38
+    usecase "UC39 向指定成员发布日程" as UC39
+  }
+}
+
+Member <|-- Founder
+Member <|-- Participant
+User -- UC31
+User -- UC33
+Member -- UC32
+Member -- UC34
+Member -- UC35
+Member -- UC36
+Member -- UC37
+Member -- UC38
+Member -- UC39
+
+caption 发起者与参与者继承相同成员权限，日程操作遵守发布范围。
+@enduml
