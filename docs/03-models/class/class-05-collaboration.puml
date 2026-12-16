@@ -1,0 +1,128 @@
+@startuml
+title Dayline · 共享协作管理子系统
+
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam packageStyle rectangle
+skinparam nodesep 40
+skinparam ranksep 40
+skinparam class {
+  BackgroundColor #F8FAFC
+  BorderColor #1E3A5F
+  ArrowColor #334155
+  HeaderBackgroundColor #E2E8F0
+}
+skinparam enum {
+  BackgroundColor #FFFBEB
+  BorderColor #B45309
+}
+
+skinparam defaultFontName Microsoft YaHei
+class User <<external>>
+package "共享项目与成员关系（UC31–UC33）" {
+  enum ProjectMemberRole {
+    INITIATOR
+    PARTICIPANT
+  }
+
+  enum InvitationStatus {
+    PENDING
+    ACCEPTED
+    DECLINED
+    REVOKED
+    EXPIRED
+  }
+
+  class SharedProject {
+    +id: String
+    +title: String
+    +createdAt: DateTime
+    --
+    +inviteMember(operator: User, target: User): Invitation
+    +isActiveMember(user: User): Boolean
+    +listActiveMembers(): List<User>
+  }
+
+  class ProjectMembership {
+    +id: String
+    +role: ProjectMemberRole
+    +joinedAt: DateTime
+    --
+    +canInvite(): Boolean
+    +canPublishSchedule(): Boolean
+  }
+
+  class Invitation {
+    +id: String
+    +status: InvitationStatus
+    +createdAt: DateTime
+    +expiresAt: DateTime
+    --
+    +accept(invitee: User): ProjectMembership
+    +isPending(): Boolean
+  }
+}
+package "共享项目日程（UC34–UC39）" {
+  enum ScheduleScope {
+    ALL_MEMBERS
+    TARGETED_MEMBERS
+  }
+
+  enum SharedScheduleStatus {
+    PUBLISHED
+    COMPLETED
+    CANCELLED
+  }
+
+  class SharedSchedule {
+    +id: String
+    +title: String
+    +startTime: DateTime
+    +endTime: DateTime
+    +scope: ScheduleScope
+    +status: SharedScheduleStatus
+    +completedAt: DateTime
+    +cancelledAt: DateTime
+    +createdAt: DateTime
+    +updatedAt: DateTime
+    --
+    +validateTimeRange(): Boolean
+    +canAccess(user: User): Boolean
+    +update(operator: User, title, start, end): void
+    +cancel(operator: User): void
+    +markCompleted(operator: User): void
+  }
+
+  class ScheduleRecipient {
+    +id: String
+    +addedAt: DateTime
+  }
+}
+User "1" -- "0..*" ProjectMembership : 担任身份
+SharedProject "1" *-- "1..*" ProjectMembership : 成员集合(BR08)
+SharedProject "1" *-- "0..*" Invitation : 发出邀请
+User "1" -- "0..*" Invitation : 发起/接收(BR09)
+Invitation ..> ProjectMembership : 接受后创建或复用
+ProjectMembership ..> ProjectMemberRole
+Invitation ..> InvitationStatus
+
+note bottom of ProjectMemberRole
+  BR08: 创建共享项目一并保存发起者身份；
+  发起者与参与者的成员操作权限一致。
+  BR09: 邀请仅供指定账号处理，接受前无权查看日程，
+  重复接受复用已有成员关系。
+end note
+SharedProject "1" *-- "0..*" SharedSchedule : 归属共享项目(BR01)
+User "1" <-- "0..*" SharedSchedule : 发布者(publisher)
+SharedSchedule "1" *-- "0..*" ScheduleRecipient : 定向接收名单(BR03)
+User "1" <-- "0..*" ScheduleRecipient : 接收成员(去重非空)
+SharedSchedule ..> ScheduleScope
+SharedSchedule ..> SharedScheduleStatus
+
+note bottom of SharedScheduleStatus
+  BR03 / BR10: 列表、详情与维护一致校验成员资格及发布范围
+  - ALL_MEMBERS: 项目全体有效成员可查看、修改、取消与完成
+  - TARGETED_MEMBERS: 仅有效发布者与去重后的有效接收人可访问(AT-NFR01-03)
+  - CANCELLED 后退出有效列表并拒绝完成请求(BR07)
+end note
+@enduml
