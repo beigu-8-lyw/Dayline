@@ -1,0 +1,76 @@
+@startuml
+title Dayline · 个人日程管理子系统
+
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam packageStyle rectangle
+skinparam nodesep 40
+skinparam ranksep 40
+skinparam class {
+  BackgroundColor #F8FAFC
+  BorderColor #1E3A5F
+  ArrowColor #334155
+  HeaderBackgroundColor #E2E8F0
+}
+skinparam enum {
+  BackgroundColor #FFFBEB
+  BorderColor #B45309
+}
+
+skinparam defaultFontName Microsoft YaHei
+class User <<external>>
+package "个人日程（UC20–UC24、UC43–UC45）" {
+  class PersonalSchedule {
+    +id: String
+    +title: String
+    +description: String
+    +startTime: DateTime
+    +endTime: DateTime
+    +isCompleted: Boolean
+    +completedAt: DateTime
+    +createdAt: DateTime
+    +updatedAt: DateTime
+    --
+    +validateTimeRange(): Boolean
+    +update(title, start, end, desc): void
+    +markCompleted(): void
+    +intersectsDate(date: Date, tz: String): Boolean
+    +delete(): void
+  }
+  class ScheduleCategory {
+    +id: String
+    +name: String
+    +color: String
+    +sortOrder: Int
+    --
+    +rename(name): void
+    +removeAndUnassign(): void
+  }
+  class ScheduleReminder {
+    +id: String
+    +remindAt: DateTime
+    +reminderType: String
+    +status: ReminderStatus
+    --
+    +cancel(): void
+    +claimDue(): Boolean
+  }
+  enum ReminderStatus {
+    PENDING
+    SENT
+    CANCELLED
+    FAILED
+  }
+}
+User "1" *-- "0..*" PersonalSchedule : 拥有(BR01/BR02)
+User "1" *-- "0..*" ScheduleCategory : 管理
+ScheduleCategory "0..1" -- "0..*" PersonalSchedule : 同一用户
+PersonalSchedule "1" *-- "0..*" ScheduleReminder : 到期提示
+ScheduleReminder ..> ReminderStatus
+note bottom of PersonalSchedule
+  BR07: 结束须晚于开始；手动标记完成，重复标记保留原记录
+  BR13: 跨午夜日程在其相交的两个自然日均可查到(AT-UC20)
+end note
+
+
+@enduml
