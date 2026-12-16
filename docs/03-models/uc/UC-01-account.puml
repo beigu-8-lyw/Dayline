@@ -1,0 +1,25 @@
+@startuml
+title Dayline · 用户与账号管理子系统
+left to right direction
+skinparam defaultFontName Microsoft YaHei
+skinparam packageStyle rectangle
+skinparam shadowing false
+actor "未登录访客" as Guest
+actor "已登录用户" as Owner
+actor "第三方认证服务" as Auth
+rectangle "用户与账号管理" {
+  package "账号管理" {
+    usecase "UC01 第三方登录" as UC01
+    usecase "UC02 退出登录" as UC02
+  }
+    usecase "UC40 查看个人资料" as UC40
+    usecase "UC41 修改个人资料" as UC41
+    usecase "UC42 查看并管理登录设备" as UC42
+}
+Guest -- UC01
+UC01 -- Auth
+Owner -- UC02
+Owner -- UC40
+Owner -- UC41
+Owner -- UC42
+@enduml
