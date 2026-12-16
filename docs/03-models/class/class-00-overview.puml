@@ -2,6 +2,7 @@
 title Dayline日程管理 · 全系统核心领域类图（总览）
 
 skinparam classAttributeIconSize 0
+skinparam defaultFontName Microsoft YaHei
 skinparam shadowing false
 skinparam packageStyle rectangle
 skinparam nodesep 45
@@ -13,7 +14,7 @@ skinparam class {
   HeaderBackgroundColor #E2E8F0
 }
 
-package "账号与认证（UC01–UC02）" {
+package "用户与账号管理（UC01–UC02、UC40–UC42）" {
   class AuthIdentity {
     +provider: String
     +externalUserId: String
@@ -29,7 +30,7 @@ package "账号与认证（UC01–UC02）" {
   }
 }
 
-package "个人规划：领域、项目、任务与个人日程（UC03–UC24）" {
+package "个人项目管理（UC03–UC09）" {
   class Area {
     +id: String
     +name: String
@@ -47,6 +48,8 @@ package "个人规划：领域、项目、任务与个人日程（UC03–UC24）
     +title: String
     +sortOrder: Int
   }
+}
+package "任务与智能规划（UC10–UC19、UC25–UC30）" {
   class Task {
     +id: String
     +title: String
@@ -69,6 +72,26 @@ package "个人规划：领域、项目、任务与个人日程（UC03–UC24）
     +interval: Int
     +isActive: Boolean
   }
+}
+package "个人日程管理（UC20–UC24、UC43–UC45）" {
+  class ScheduleCategory {
+    +id: String
+    +name: String
+    +color: String
+    +sortOrder: Int
+    --
+    +rename(name): void
+    +removeAndUnassign(): void
+  }
+  class ScheduleReminder {
+    +id: String
+    +remindAt: DateTime
+    +reminderType: String
+    +status: ReminderStatus
+    --
+    +cancel(): void
+    +claimDue(): Boolean
+  }
   class PersonalSchedule {
     +id: String
     +title: String
@@ -78,7 +101,7 @@ package "个人规划：领域、项目、任务与个人日程（UC03–UC24）
   }
 }
 
-package "共享协作：共享项目与项目日程（UC31–UC39）" {
+package "共享协作管理（UC31–UC39）" {
   class SharedProject {
     +id: String
     +title: String
@@ -112,7 +135,7 @@ package "共享协作：共享项目与项目日程（UC31–UC39）" {
 AuthIdentity "1..*" -right-* "1" User : 绑定
 User "1" *-right- "0..*" UserSession : 持有
 
-' 个人规划关系（对齐 SRS v0.3 与 BR01/BR02）
+' 个人规划关系（对齐 SRS v0.4 与 BR01/BR02）
 User "1" *-- "0..*" Area : 拥有
 User "1" *-- "0..*" PersonalProject : 拥有
 User "1" *-- "0..*" Task : 拥有(含收件箱)
@@ -127,7 +150,7 @@ Task "0..*" -- "0..*" Tag : 标记
 PersonalProject "0..*" -- "0..*" Tag : 标记
 Task "1" *-- "0..1" RecurrenceRule : 重复规则(BR19)
 
-' 共享项目与日程关系（对齐 SRS v0.3 与 BR03/BR08/BR09）
+' 共享项目与日程关系（对齐 SRS v0.4 与 BR03/BR08/BR09）
 User "1" -- "0..*" ProjectMembership : 担任成员
 SharedProject "1" *-- "1..*" ProjectMembership : 包含成员(BR08)
 SharedProject "1" *-- "0..*" Invitation : 发出邀请
@@ -136,5 +159,9 @@ SharedProject "1" *-- "0..*" SharedSchedule : 发布日程
 User "1" <-- "0..*" SharedSchedule : 发布者
 SharedSchedule "1" *-- "0..*" ScheduleRecipient : 定向接收名单(BR03)
 User "1" <-- "0..*" ScheduleRecipient : 接收成员
+
+User "1" *-- "0..*" ScheduleCategory : 管理
+ScheduleCategory "0..1" -- "0..*" PersonalSchedule : 同一用户
+PersonalSchedule "1" *-- "0..*" ScheduleReminder : 到期提示
 
 @enduml
