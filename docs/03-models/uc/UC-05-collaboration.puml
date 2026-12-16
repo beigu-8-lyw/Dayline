@@ -1,16 +1,16 @@
 @startuml
-title Dayline · 共享项目与日程
+title Dayline · 共享协作管理子系统
 left to right direction
 skinparam packageStyle rectangle
 skinparam shadowing false
-skinparam defaultFontName STHeiti
+skinparam defaultFontName Microsoft YaHei
 
 actor "已登录用户" as User
 actor "共享项目成员" as Member <<abstract>>
 actor "共享项目参与者" as Participant
 actor "共享项目发起者" as Founder
 
-rectangle "Dayline日程管理" {
+rectangle "共享协作管理" {
   package "共享项目与成员" {
     usecase "UC31 创建共享项目" as UC31
     usecase "UC32 邀请成员" as UC32
