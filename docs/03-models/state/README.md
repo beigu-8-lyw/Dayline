@@ -1,6 +1,6 @@
 # Dayline日程管理行为模型（状态图）
 
-本目录存放 **Dayline日程管理**（SRS v0.3）的**行为分析模型（状态图）**（对应课程交付物③「需求建模—行为建模：至少 2 个关键类的状态图」），与[用例模型](../uc/README.md)、[领域类模型](../class/README.md)及[需求规格说明书（Dayline-SRS-v0.3.docx）](../../02-requirements/Dayline-SRS-v0.3.docx)保持严格一致追溯。
+本目录存放 **Dayline日程管理**（SRS v0.4）的**行为分析模型（状态图）**（对应课程交付物③「需求建模—行为建模：至少 2 个关键类的状态图」），与[用例模型](../uc/README.md)、[领域类模型](../class/README.md)及[需求规格说明书（Dayline-SRS-v0.4.docx）](../../02-requirements/Dayline-SRS-v0.4.docx)保持严格一致追溯。
 
 ---
 
