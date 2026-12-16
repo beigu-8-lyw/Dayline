@@ -1,0 +1,229 @@
+@startuml
+title Dayline · 任务与智能规划子系统
+
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam packageStyle rectangle
+skinparam nodesep 40
+skinparam ranksep 40
+skinparam class {
+  BackgroundColor #F8FAFC
+  BorderColor #1E3A5F
+  ArrowColor #334155
+  HeaderBackgroundColor #E2E8F0
+}
+skinparam enum {
+  BackgroundColor #FFFBEB
+  BorderColor #B45309
+}
+
+skinparam defaultFontName Microsoft YaHei
+package "上游归属边界" {
+  class User {
+    +id: String
+    +displayName: String
+  }
+  class PersonalProject {
+    +id: String
+    +title: String
+    +status: ProjectStatus
+    --
+    +calcProgress(): Float
+  }
+  class ProjectHeading {
+    +id: String
+    +title: String
+  }
+}
+package "待办任务核心（UC10–UC19）" {
+  enum RecurrenceFrequency {
+    DAILY
+    WEEKLY
+    MONTHLY
+    YEARLY
+  }
+
+  class Task {
+    +id: String
+    +title: String
+    +note: String
+    +isCompleted: Boolean
+    +completedAt: DateTime
+    +plannedDate: Date
+    +dueDate: Date
+    +isSomeday: Boolean
+    +createdAt: DateTime
+    +updatedAt: DateTime
+    --
+    +updateDetails(title, note): void
+    +setDates(plannedDate, dueDate): void
+    +toggleComplete(): void
+    +moveTo(project, heading): void
+    +markSomeday(flag: Boolean): void
+    +isInInbox(): Boolean
+    +addChecklistItem(content): ChecklistItem
+    +bindTag(tag: Tag): void
+    +unbindTag(tag: Tag): void
+    +setRecurrence(rule: RecurrenceRule): void
+    +delete(): void
+  }
+
+  class ChecklistItem {
+    +id: String
+    +content: String
+    +isChecked: Boolean
+    +sortOrder: Int
+    --
+    +updateContent(content): void
+    +toggleCheck(): void
+  }
+
+  class Tag {
+    +id: String
+    +name: String
+    +createdAt: DateTime
+    --
+    +rename(name: String): void
+    +delete(): void
+  }
+
+  class RecurrenceRule {
+    +id: String
+    +frequency: RecurrenceFrequency
+    +interval: Int
+    +startDate: Date
+    +endDate: Date
+    +isActive: Boolean
+    --
+    +validate(): Boolean
+    +computeNextDate(refDate: Date): Date
+    +hasInstanceForCycle(cycleKey: String): Boolean
+    +triggerNextIfNeeded(cycleKey: String): Task
+    +disable(): void
+  }
+}
+class PersonalSchedule <<external>>
+package "智能时间视图服务（UC25–UC26、UC29–UC30）" as SV {
+  class SmartViewQueryService <<DomainService>> {
+    +queryToday(user, refDate, tz): TodayBoardSnapshot
+    +queryUpcoming(user, fromDate, tz): UpcomingSnapshot
+    +queryDeadlines(user, refDate, tz): DeadlineSnapshot
+    +queryInbox(user): InboxSnapshot
+    +queryAnytime(user): List<Task>
+    +querySomeday(user): List<Task>
+    +queryLogbook(user): LogbookSnapshot
+  }
+
+  class TodayBoardSnapshot <<ValueObject>> {
+    +date: Date
+    +dueOrOverdueCount: Int
+    +todayTasks: List<Task>
+    +todaySchedules: List<PersonalSchedule>
+  }
+
+  class UpcomingSnapshot <<ValueObject>> {
+    +fromDate: Date
+    +scheduledTasks: List<Task>
+    +repeatingTasks: List<Task>
+    +upcomingSchedules: List<PersonalSchedule>
+  }
+
+  class DeadlineSnapshot <<ValueObject>> {
+    +overdueTasks: List<Task>
+    +upcomingDeadlineTasks: List<Task>
+  }
+
+  class InboxSnapshot <<ValueObject>> {
+    +pendingCount: Int
+    +inboxTasks: List<Task>
+  }
+
+  class LogbookSnapshot <<ValueObject>> {
+    +completedTasks: List<Task>
+    +closedProjects: List<PersonalProject>
+  }
+}
+package "全局快速搜索与快捷查询（UC27）" as QS {
+  enum QuickQueryKeyword {
+    TOMORROW
+    DEADLINE
+    REPEATING
+  }
+
+  class QuickSearchService <<DomainService>> {
+    +search(user, keyword: String): SearchResultBundle
+    +matchShortcut(keyword: String): QuickQueryKeyword
+  }
+
+  class SearchResultBundle <<ValueObject>> {
+    +projects: List<PersonalProject>
+    +headings: List<ProjectHeading>
+    +tasks: List<Task>
+    +tags: List<Tag>
+  }
+}
+package "自然语言日期解析（UC28）" as DP {
+  enum DateParseStatus {
+    RESOLVED
+    AMBIGUOUS
+    UNRECOGNIZED
+  }
+
+  class NaturalDateParser <<DomainService>> {
+    +parse(rawInput: String, refDate: Date, tz: String): ParsedDateResult
+  }
+
+  class ParsedDateResult <<ValueObject>> {
+    +rawInput: String
+    +status: DateParseStatus
+    +resolvedDate: Date
+    +explanation: String
+  }
+}
+User "1" *-- "0..*" Task : 拥有(BR01/BR02)
+User "1" *-- "0..*" Tag : 拥有
+PersonalProject "0..1" o-- "0..*" Task : 归属项目(收件箱可空)
+ProjectHeading "0..1" o-- "0..*" Task : 归属分组(须属同一项目,BR01)
+Task "1" *-- "0..*" ChecklistItem : 核对清单(BR16)
+Task "0..*" -- "0..*" Tag : 绑定标签(UC15/UC18)
+PersonalProject "0..*" -- "0..*" Tag : 绑定标签(UC15)
+Task "1" *-- "0..1" RecurrenceRule : 重复配置(UC17)
+RecurrenceRule ..> RecurrenceFrequency
+
+note right of Task
+  BR01: 收件箱可保存无项目待办；选择分组时该分组须属所选项目
+  BR05: 初始未完成，完成/撤销同步日志簿与项目进度圆环(BR17)
+  BR06: plannedDate <= dueDate
+  BR16: ChecklistItem 全选不自动完成 Task
+  BR19: 同周期至多生成一条等价重复实例(AT-NFR02-03)
+end note
+' 布局引导：上方为只读数据源，中层为智能视图与搜索，下层为日期解析
+PersonalSchedule -[hidden]down- SmartViewQueryService
+ProjectHeading -[hidden]down- QuickSearchService
+InboxSnapshot -[hidden]down- NaturalDateParser
+
+SmartViewQueryService ..> Task : 按归属查询(BR02/BR14)
+SmartViewQueryService ..> PersonalSchedule : 聚合当天/未来日程
+SmartViewQueryService ..> PersonalProject : 聚合日志簿已完成/归档项目
+SmartViewQueryService ..> TodayBoardSnapshot : 返回
+SmartViewQueryService ..> UpcomingSnapshot : 返回
+SmartViewQueryService ..> DeadlineSnapshot : 返回
+SmartViewQueryService ..> InboxSnapshot : 返回
+SmartViewQueryService ..> LogbookSnapshot : 返回
+
+QuickSearchService ..> PersonalProject : 只读检索(BR18)
+QuickSearchService ..> ProjectHeading : 只读检索
+QuickSearchService ..> Task : 只读检索
+QuickSearchService ..> Tag : 只读检索
+QuickSearchService ..> SearchResultBundle : 返回
+QuickSearchService ..> QuickQueryKeyword : 识别「明天/截止日期/重复」
+
+NaturalDateParser ..> ParsedDateResult : 生成确认解释(BR15)
+ParsedDateResult ..> DateParseStatus
+
+note right of NaturalDateParser
+  BR15 / AT-UC28: 结合参考日期及时区
+  解析中英文自然语言或日历日期；
+  歧义或无法识别时提示重输，原日期保留。
+end note
+@enduml
