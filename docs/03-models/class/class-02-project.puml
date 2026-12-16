@@ -1,0 +1,72 @@
+@startuml
+title Dayline · 个人项目管理子系统
+
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam packageStyle rectangle
+skinparam nodesep 40
+skinparam ranksep 40
+skinparam class {
+  BackgroundColor #F8FAFC
+  BorderColor #1E3A5F
+  ArrowColor #334155
+  HeaderBackgroundColor #E2E8F0
+}
+skinparam enum {
+  BackgroundColor #FFFBEB
+  BorderColor #B45309
+}
+
+skinparam defaultFontName Microsoft YaHei
+class User <<external>>
+package "个人领域与项目（UC03–UC09）" {
+  enum ProjectStatus {
+    ACTIVE
+    COMPLETED
+    ARCHIVED
+  }
+
+  class Area {
+    +id: String
+    +name: String
+    +sortOrder: Int
+    --
+    +rename(name): void
+    +reorder(order): void
+    +deleteAndDetachProjects(): void
+  }
+
+  class PersonalProject {
+    +id: String
+    +title: String
+    +description: String
+    +status: ProjectStatus
+    +completedAt: DateTime
+    +createdAt: DateTime
+    --
+    +updateInfo(title, desc, area): void
+    +addHeading(title): ProjectHeading
+    +markCompleted(): void
+    +archive(): void
+    +calcProgress(): Float
+  }
+
+  class ProjectHeading {
+    +id: String
+    +title: String
+    +sortOrder: Int
+    +isArchived: Boolean
+    --
+    +rename(title): void
+    +archive(): void
+    +delete(keepTasks: Boolean): void
+  }
+}
+User "1" *-- "0..*" Area : 拥有(BR02)
+User "1" *-- "0..*" PersonalProject : 拥有(BR02)
+Area "0..1" o-- "0..*" PersonalProject : 归类(删除保留项目,BR11)
+PersonalProject "1" *-- "0..*" ProjectHeading : 包含分组
+PersonalProject ..> ProjectStatus
+
+
+@enduml
