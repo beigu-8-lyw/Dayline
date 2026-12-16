@@ -1,13 +1,11 @@
 @startuml
-title Dayline · 个人日程
+title Dayline · 个人日程管理子系统
 left to right direction
+skinparam defaultFontName Microsoft YaHei
 skinparam packageStyle rectangle
 skinparam shadowing false
-skinparam defaultFontName STHeiti
-
 actor "个人任务所有者" as Owner
-
-rectangle "Dayline日程管理" {
+rectangle "个人日程管理" {
   package "个人日程" {
     usecase "UC20 查看个人日程" as UC20
     usecase "UC21 创建个人日程" as UC21
@@ -15,13 +13,19 @@ rectangle "Dayline日程管理" {
     usecase "UC23 删除个人日程" as UC23
     usecase "UC24 标记个人日程完成" as UC24
   }
+  package "分类与提醒" {
+    usecase "UC43 管理日程分类" as UC43
+    usecase "UC44 设置日程提醒" as UC44
+    usecase "UC45 接收日程提醒" as UC45
+  }
 }
-
 Owner -- UC20
 Owner -- UC21
 Owner -- UC22
 Owner -- UC23
 Owner -- UC24
-
-caption 个人日程按日期聚合至「今天」与「即将到来」。
+Owner -- UC43
+Owner -- UC44
+Owner -- UC45
+caption 仅本人在线接收，同一提醒只展示一次。
 @enduml
