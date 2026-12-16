@@ -1,0 +1,59 @@
+@startuml
+title Dayline · 用户与账号管理子系统
+
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam packageStyle rectangle
+skinparam nodesep 40
+skinparam ranksep 40
+skinparam class {
+  BackgroundColor #F8FAFC
+  BorderColor #1E3A5F
+  ArrowColor #334155
+  HeaderBackgroundColor #E2E8F0
+}
+skinparam enum {
+  BackgroundColor #FFFBEB
+  BorderColor #B45309
+}
+
+skinparam defaultFontName Microsoft YaHei
+package "账号与认证（UC01–UC02、UC40–UC42）" {
+  class User {
+    +id: String
+    +displayName: String
+    +email: String
+    +timezone: String
+    +createdAt: DateTime
+    --
+    +updateProfile(displayName, timezone): void
+    +createArea(name): Area
+    +createPersonalProject(title, desc, area): PersonalProject
+    +createSharedProject(title): SharedProject
+  }
+
+  class AuthIdentity {
+    +provider: String
+    +externalUserId: String
+    +boundAt: DateTime
+    --
+    +verifyAndResolveUser(): User
+  }
+
+  class UserSession {
+    +sessionId: String
+    +deviceName: String
+    +revokedAt: DateTime
+    +createdAt: DateTime
+    +expiresAt: DateTime
+    +isActive: Boolean
+    --
+    +isValid(): Boolean
+    +invalidate(): void
+  }
+}
+User "1" *-- "1..*" AuthIdentity : 绑定
+User "1" *-- "0..*" UserSession : 持有
+
+
+@enduml
