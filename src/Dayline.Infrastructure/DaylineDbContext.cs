@@ -1,0 +1,147 @@
+using Dayline.Domain.Entities;
+using Dayline.Domain.Enums;
+using Microsoft.EntityFrameworkCore;
+
+namespace Dayline.Infrastructure;
+
+/// <summary>
+/// Dayline 日程模块的 EF Core 上下文（对应 SRS 表 13/14/15/17/18/20/21）。
+/// 表名与字段名按《Dayline-Database-Dictionary-v1.1》命名；
+/// 约束（CHECK、UQ、索引）在 OnModelCreating 中声明。
+/// </summary>
+public class DaylineDbContext : DbContext
+{
+    public DaylineDbContext(DbContextOptions<DaylineDbContext> options) : base(options) { }
+
+    public DbSet<PersonalSchedule> PersonalSchedules => Set<PersonalSchedule>();
+    public DbSet<ScheduleCategory> ScheduleCategories => Set<ScheduleCategory>();
+    public DbSet<ScheduleReminder> ScheduleReminders => Set<ScheduleReminder>();
+    public DbSet<SharedSchedule> SharedSchedules => Set<SharedSchedule>();
+    public DbSet<ScheduleRecipient> ScheduleRecipients => Set<ScheduleRecipient>();
+    public DbSet<Membership> Memberships => Set<Membership>();
+    public DbSet<SharedProject> SharedProjects => Set<SharedProject>();
+    public DbSet<RequestReceipt> RequestReceipts => Set<RequestReceipt>();
+
+    protected override void OnModelCreating(ModelBuilder b)
+    {
+        // ---------- PersonalSchedule (13) ----------
+        b.Entity<PersonalSchedule>(e =>
+        {
+            e.ToTable("PersonalSchedule");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Title).HasMaxLength(200).IsRequired();
+            e.Property(x => x.Description).HasMaxLength(2000);
+            e.Property(x => x.OwnerId).IsRequired();
+            e.Property(x => x.StartAt).IsRequired();
+            e.Property(x => x.EndAt).IsRequired();
+            e.Property(x => x.Version);
+            e.HasIndex(x => new { x.OwnerId, x.StartAt });
+            e.HasIndex(x => x.CategoryId);
+            // 同一账号的分类校验由应用层负责（跨表 ownerId 一致性）
+            e.ToTable(t => t.HasCheckConstraint("CK_PersonalSchedule_Time", "[EndAt] > [StartAt]"));
+        });
+
+        // ---------- ScheduleCategory (20) ----------
+        b.Entity<ScheduleCategory>(e =>
+        {
+            e.ToTable("ScheduleCategory");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Name).HasMaxLength(50).IsRequired();
+            e.Property(x => x.Color).HasMaxLength(7).HasDefaultValue("#2563EB");
+            e.Property(x => x.Version);
+            e.HasIndex(x => new { x.OwnerId, x.Name }).IsUnique();
+            e.HasIndex(x => new { x.OwnerId, x.Id }).IsUnique();
+        });
+
+        // ---------- ScheduleReminder (21) ----------
+        b.Entity<ScheduleReminder>(e =>
+        {
+            e.ToTable("ScheduleReminder");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.ReminderType).HasMaxLength(16).HasDefaultValue("IN_APP");
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(12);
+            e.Property(x => x.Version);
+            e.HasIndex(x => new { x.ScheduleId, x.RemindAt, x.ReminderType }).IsUnique();
+            e.HasIndex(x => new { x.Status, x.RemindAt });
+            e.HasOne<PersonalSchedule>().WithMany().HasForeignKey(x => x.ScheduleId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // ---------- SharedProject (14) ----------
+        b.Entity<SharedProject>(e =>
+        {
+            e.ToTable("SharedProject");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Title).HasMaxLength(200).IsRequired();
+            e.Property(x => x.Version);
+        });
+
+        // ---------- Membership (15) ----------
+        b.Entity<Membership>(e =>
+        {
+            e.ToTable("Membership");
+            e.HasKey(x => new { x.ProjectId, x.UserId });
+            e.Property(x => x.Role).HasMaxLength(12).IsRequired();
+            e.Property(x => x.Version);
+            e.HasIndex(x => new { x.UserId, x.Active, x.ProjectId });
+            e.HasOne<SharedProject>().WithMany().HasForeignKey(x => x.ProjectId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // ---------- SharedSchedule (17) ----------
+        b.Entity<SharedSchedule>(e =>
+        {
+            e.ToTable("SharedSchedule");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Title).HasMaxLength(200).IsRequired();
+            e.Property(x => x.Scope).HasConversion<string>().HasMaxLength(20).IsRequired();
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(12).IsRequired();
+            e.Property(x => x.Version);
+            e.HasIndex(x => new { x.ProjectId, x.Id }).IsUnique();
+            e.HasOne<SharedProject>().WithMany().HasForeignKey(x => x.ProjectId).OnDelete(DeleteBehavior.Cascade);
+            e.ToTable(t => t.HasCheckConstraint("CK_SharedSchedule_Time", "[EndAt] > [StartAt]"));
+        });
+
+        // ---------- ScheduleRecipient (18) ----------
+        b.Entity<ScheduleRecipient>(e =>
+        {
+            e.ToTable("ScheduleRecipient");
+            e.HasKey(x => new { x.ScheduleId, x.UserId });
+            e.Property(x => x.ProjectId).IsRequired();
+            e.HasOne<SharedSchedule>().WithMany().HasForeignKey(x => x.ScheduleId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(x => new { x.ProjectId, x.UserId });
+        });
+
+        // ---------- RequestReceipt (19) ----------
+        b.Entity<RequestReceipt>(e =>
+        {
+            e.ToTable("RequestReceipt");
+            e.HasKey(x => new { x.UserId, x.Operation, x.RequestKey });
+            e.Property(x => x.Operation).HasMaxLength(64).IsRequired();
+            e.Property(x => x.RequestKey).HasMaxLength(128).IsRequired();
+            e.Property(x => x.PayloadHash).HasMaxLength(64).IsRequired();
+        });
+    }
+
+    /// <summary>
+    /// 保存前统一处理：写入时间戳、版本自增、分类归属等跨实体约束由服务层完成。
+    /// </summary>
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
+    {
+        BumpVersions();
+        return base.SaveChanges(acceptAllChangesOnSuccess);
+    }
+
+    public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    {
+        BumpVersions();
+        return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+    }
+
+    private void BumpVersions()
+    {
+        foreach (var entry in ChangeTracker.Entries())
+        {
+            if (entry.State != EntityState.Modified) continue;
+            if (entry.Entity is IVersioned v) v.Version++;
+        }
+    }
+}

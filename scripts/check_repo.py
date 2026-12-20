@@ -57,7 +57,8 @@ SECRET_PATTERNS = [
 # 自身与示例文件会包含上述字符串，跳过扫描
 SKIP_SCAN = {"scripts/check_repo.py", ".env.example", ".gitignore"}
 TEXT_SUFFIXES = {".py", ".js", ".ts", ".tsx", ".json", ".yml", ".yaml", ".md",
-                 ".txt", ".sql", ".env", ".sh", ".java", ".go", ".vue"}
+                 ".txt", ".sql", ".env", ".sh", ".java", ".go", ".vue",
+                 ".cs", ".csproj", ".xaml", ".props", ".targets"}
 
 
 def tracked_files(staged: bool = False) -> list[Path]:
