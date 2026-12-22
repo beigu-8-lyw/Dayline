@@ -1,5 +1,8 @@
 namespace Dayline.Api.Contracts;
 
+//----------账号登录与授权-------
+
+
 // ---------- 个人日程 ----------
 public sealed record CreatePersonalScheduleRequest(
     string? Title, DateTimeOffset? StartAt, DateTimeOffset? EndAt, string? Description, Guid? CategoryId);
