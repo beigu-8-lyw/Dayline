@@ -28,6 +28,10 @@ public static class TaskRoutes
             => s.List(Owner(h), projectId, headingId, tagId, inbox));
         g.MapGet("/projects/{id:guid}/progress", (HttpContext h, TaskService s, Guid id) => s.Progress(Owner(h), id));
         g.MapGet("/tasks/{id:guid}", (HttpContext h, TaskService s, Guid id) => s.Get(Owner(h), id));
+        g.MapGet("/tasks/{id:guid}/recurrence", (HttpContext h, TaskService s, Guid id)
+            => s.Recurrence(h.GetActor()!, id, null, null));
+        g.MapPut("/tasks/{id:guid}/recurrence", (HttpContext h, TaskService s, Guid id, RuleInput body)
+            => s.Recurrence(h.GetActor()!, id, body, Version(h)));
         g.MapPost("/tasks", (HttpContext h, TaskService s, JsonElement body) => s.Save(Owner(h), null, body, null));
         g.MapPatch("/tasks/{id:guid}", (HttpContext h, TaskService s, Guid id, JsonElement body)
             => s.Save(Owner(h), id, body, Version(h)));

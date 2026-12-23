@@ -13,6 +13,7 @@ builder.Services.AddDbContext<DaylineDbContext>(o =>
         ?? "Server=(localdb)\\MSSQLLocalDB;Database=Dayline;Trusted_Connection=True;TrustServerCertificate=True"));
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<TaskService>();
+builder.Services.AddHostedService<RecurrenceWorker>();
 builder.Services.AddScoped<PersonalScheduleService>();
 builder.Services.AddScoped<ScheduleCategoryService>();
 builder.Services.AddScoped<ReminderService>();

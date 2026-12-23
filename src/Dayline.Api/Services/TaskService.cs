@@ -134,6 +134,7 @@ public sealed partial class TaskService(DaylineDbContext db, TimeProvider clock)
         {
             t.CompletedAt = input.Completed ? Now : null;
             t.UpdatedAt = Now;
+            if (input.Completed) nextInstanceId = await NextInstance(t);
             await db.SaveChangesAsync();
         }
         return Reply(t, new { t.Id, t.CompletedAt, t.Version, nextInstanceId });
