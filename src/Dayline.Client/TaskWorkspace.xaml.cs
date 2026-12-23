@@ -92,6 +92,9 @@ public partial class TaskWorkspace : UserControl
         loading = true;
         Project.SelectedIndex = 0;
         if (row?.ProjectId != null) Project.SelectedValue = row.ProjectId;
+        else if (row == null && filter.StartsWith("?projectId=") &&
+            Guid.TryParse(filter.Split('&')[0]["?projectId=".Length..], out var target))
+            Project.SelectedValue = target;
         loading = false;
         rule = null;
         var projectTask = UpdateProject(row?.HeadingId);
@@ -123,8 +126,10 @@ public partial class TaskWorkspace : UserControl
     {
         var stamp = ++projectSelection;
         var id = Project.SelectedValue as Guid?;
-        Heading.ItemsSource = targets.Headings.Where(x => x.ProjectId == id)
-            .Prepend(new TaskTarget(null, "不分组", null, null));
+        var options = targets.Headings.Where(x => x.ProjectId == id);
+        if (selected != null && !options.Any(x => x.Id == selected))
+            options = options.Append(new TaskTarget(selected, "原分组（已归档）", id, null));
+        Heading.ItemsSource = options.Prepend(new TaskTarget(null, "不分组", null, null));
         Heading.SelectedIndex = 0;
         if (selected != null) Heading.SelectedValue = selected;
         ProjectLabelsList.UnselectAll();
@@ -169,6 +174,12 @@ public partial class TaskWorkspace : UserControl
                 return;
             case "all": filter = ""; break;
             case "inbox": filter = "?inbox=true"; break;
+            case "projects":
+                var window = new ProjectWindow(api) { Owner = Window.GetWindow(this) };
+                window.ShowDialog();
+                if (window.OpenProject is Guid target) filter = $"?projectId={target}";
+                else filter = "";
+                break;
             case "refresh": break;
             case "quick":
                 focus = (await api.Send<TaskRow>(HttpMethod.Post, "tasks", new { title = Quick.Text })).Id;

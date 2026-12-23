@@ -5,6 +5,7 @@ namespace Dayline.Infrastructure;
 
 public partial class DaylineDbContext
 {
+    public DbSet<Area> Areas => Set<Area>();
     public DbSet<TaskItem> Tasks => Set<TaskItem>();
     public DbSet<Tag> Tags => Set<Tag>();
     public DbSet<ProjectTag> ProjectTags => Set<ProjectTag>();
@@ -15,6 +16,11 @@ public partial class DaylineDbContext
     private static void ConfigureTasks(ModelBuilder b)
     {
         var projects = b.Entity<PersonalProject>().ToTable("PersonalProject");
+        var areas = b.Entity<Area>().ToTable("Area");
+        areas.Property(a => a.Name).HasMaxLength(200);
+        projects.Property(p => p.Goal).HasMaxLength(2000);
+        projects.HasOne<Area>().WithMany().HasForeignKey(p => new { p.OwnerId, p.AreaId })
+            .HasPrincipalKey(a => new { a.OwnerId, a.Id }).OnDelete(DeleteBehavior.Restrict);
         projects.Property(p => p.Title).HasMaxLength(200);
         b.Entity<ProjectHeading>().ToTable("ProjectHeading").HasOne<PersonalProject>()
             .WithMany().HasForeignKey(h => h.ProjectId);

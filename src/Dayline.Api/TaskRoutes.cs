@@ -24,6 +24,30 @@ public static class TaskRoutes
             var db = h.RequestServices.GetRequiredService<DaylineDbContext>();
             return await Write(db, Owner(h), () => next(context).AsTask(), h.RequestAborted);
         });
+        g.MapGet("/projects", (HttpContext h, TaskService s)
+            => s.Workspace(Owner(h)));
+        g.MapGet("/projects/{id:guid}", (HttpContext h, TaskService s, Guid id)
+            => s.ProjectDetail(Owner(h), id));
+        g.MapPost("/areas", (HttpContext h, TaskService s, AreaInput body)
+            => s.SaveArea(Owner(h), null, body, null));
+        g.MapPut("/areas/{id:guid}", (HttpContext h, TaskService s, Guid id, AreaInput body)
+            => s.SaveArea(Owner(h), id, body, Version(h)));
+        g.MapPost("/areas/{id:guid}/delete", (HttpContext h, TaskService s, Guid id, DeleteScope body)
+            => s.DeleteArea(Owner(h), id, body, Version(h)));
+        g.MapPost("/projects", (HttpContext h, TaskService s, ProjectInput body)
+            => s.SaveProject(Owner(h), null, body, null));
+        g.MapPut("/projects/{id:guid}", (HttpContext h, TaskService s, Guid id, ProjectInput body)
+            => s.SaveProject(Owner(h), id, body, Version(h)));
+        g.MapPost("/projects/{id:guid}/complete", (HttpContext h, TaskService s, Guid id)
+            => s.CloseProject(Owner(h), id, "COMPLETED", Version(h)));
+        g.MapPost("/projects/{id:guid}/archive", (HttpContext h, TaskService s, Guid id)
+            => s.CloseProject(Owner(h), id, "ARCHIVED", Version(h)));
+        g.MapPost("/projects/{projectId:guid}/headings", (HttpContext h, TaskService s, Guid projectId, HeadingInput body)
+            => s.SaveHeading(Owner(h), projectId, null, body, null));
+        g.MapPut("/projects/{projectId:guid}/headings/{id:guid}", (HttpContext h, TaskService s, Guid projectId, Guid id, HeadingInput body)
+            => s.SaveHeading(Owner(h), projectId, id, body, Version(h)));
+        g.MapPost("/projects/{projectId:guid}/headings/{id:guid}/delete", (HttpContext h, TaskService s, Guid projectId, Guid id, DeleteScope body)
+            => s.DeleteHeading(Owner(h), projectId, id, body, Version(h)));
         g.MapGet("/tasks", (HttpContext h, TaskService s, Guid? projectId, Guid? headingId, Guid? tagId, bool? inbox)
             => s.List(Owner(h), projectId, headingId, tagId, inbox));
         g.MapGet("/projects/{id:guid}/progress", (HttpContext h, TaskService s, Guid id) => s.Progress(Owner(h), id));

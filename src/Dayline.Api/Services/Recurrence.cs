@@ -15,6 +15,12 @@ public sealed partial class TaskService
         if (t == null) return ApiErrors.NotFound();
         var r = await db.Rules.SingleOrDefaultAsync(x => x.Id == t.RuleId && x.OwnerId == actor.UserId);
         if (input == null) return r == null ? Results.Ok(new { rule = (object?)null }) : Reply(r, new { rule = r });
+        if (await Locked(t)) return ReadOnlyProject();
+        if (r != null && r.SourceTaskId != id)
+        {
+            var source = await db.Tasks.SingleOrDefaultAsync(x => x.Id == r.SourceTaskId && x.OwnerId == actor.UserId);
+            if (source == null || await Locked(source)) return ReadOnlyProject();
+        }
         if (r != null && !ETags.Matches(version, r.Version)) return ApiErrors.PreconditionFailed();
         if (input.Frequency is not ("DAILY" or "WEEKLY" or "MONTHLY" or "YEARLY")
             || input.IntervalCount <= 0 || input.StartDate == null || input.EndDate < input.StartDate)
@@ -55,7 +61,7 @@ public sealed partial class TaskService
         r.NextCycleDate = CycleCalculator.Next(r, target);
         if (prior != null) return prior.DeletedAt == null ? prior.Id : null;
         var source = await Owned(owner).SingleOrDefaultAsync(x => x.Id == r.SourceTaskId);
-        if (source == null)
+        if (source == null || await Locked(source))
         {
             r.Active = false;
             return null;
@@ -66,9 +72,12 @@ public sealed partial class TaskService
             var days = end.DayNumber - start.DayNumber;
             if (DateOnly.MaxValue.DayNumber - target.DayNumber >= days) due = target.AddDays(days);
         }
+        var heading = source.HeadingId;
+        if (heading != null && await db.ProjectHeadings.AnyAsync(h => h.Id == heading && h.Archived))
+            heading = null;
         var task = new TaskItem
         {
-            OwnerId = owner, ProjectId = source.ProjectId, HeadingId = source.HeadingId,
+            OwnerId = owner, ProjectId = source.ProjectId, HeadingId = heading,
             Title = source.Title, Note = source.Note, CreatedAt = Now, UpdatedAt = Now,
             RuleId = ruleId, CycleDate = target, PlannedDate = target, DueDate = due,
             Checklist = source.Checklist.Select(c => new ChecklistItem

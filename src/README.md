@@ -59,3 +59,19 @@ dotnet test tests/Dayline.Tests/Dayline.Tests.csproj
 - C 的智能视图、日期解析与搜索需要接入任务及日程查询
 - SQL Server 初始迁移已提供，其他模块合并后需增量迁移
 - B 已提供任务和共享维护控件及独立演示，正式主窗口和个人日程 XAML 尚待集成
+
+## 个人项目管理（UC03–UC09，#123）
+
+Windows 上运行 `dotnet run --project demo`，从“个人任务 → 个人项目”进入。演示数据仅保留到本次运行结束。使用 SQL Server 时先按部署环境配置连接，再运行以下命令应用迁移。
+
+```sh
+dotnet tool restore
+dotnet ef database update --project src/Dayline.Infrastructure --startup-project src/Dayline.Api
+```
+
+- 在领域下拉框选择全部、无分区或指定领域。领域和分组按序号升序排列，同序号按名称排列。
+- 新建项目后选择“管理任务”即可为当前项目创建任务。重新进入项目详情可查看进度，空项目无进度，已删除任务不计入分母。
+- 完成或归档项目会停止以项目内任务为源的重复规则。勾选“日志簿”可只读查看项目及任务。
+- 删除领域会保留项目。删除分组可选择仅删分组或连同任务删除。确认后若影响范围已变化，需刷新并重新确认。
+
+接口前缀为 `/api/v1`。GET `projects` 返回领域与项目索引，GET `projects/{id}` 返回项目、分组、任务和进度。对 `areas`、`projects`、`projects/{id}/headings` 使用 POST 创建，使用 PUT 加资源 ID 全量编辑。更新及删除需提供对应资源版本的 If-Match。POST `projects/{id}/complete` 或 `projects/{id}/archive` 可结束项目。领域和分组的 POST 删除接口在资源路径后追加 `/delete`，提交 `affectedIds` 和 `action`，领域仅接受 keep，分组接受 keep 或 delete。
