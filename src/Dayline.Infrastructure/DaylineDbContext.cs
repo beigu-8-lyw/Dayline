@@ -9,7 +9,7 @@ namespace Dayline.Infrastructure;
 /// 表名与字段名按《Dayline-Database-Dictionary-v1.1》命名；
 /// 约束（CHECK、UQ、索引）在 OnModelCreating 中声明。
 /// </summary>
-public class DaylineDbContext : DbContext
+public partial class DaylineDbContext : DbContext
 {
     public DaylineDbContext(DbContextOptions<DaylineDbContext> options) : base(options) { }
 
@@ -24,6 +24,9 @@ public class DaylineDbContext : DbContext
 
     protected override void OnModelCreating(ModelBuilder b)
     {
+        ConfigureTasks(b);
+        foreach (var type in b.Model.GetEntityTypes().Where(t => typeof(IVersioned).IsAssignableFrom(t.ClrType)))
+            b.Entity(type.ClrType).Property(nameof(IVersioned.Version)).IsConcurrencyToken();
         // ---------- PersonalSchedule (13) ----------
         b.Entity<PersonalSchedule>(e =>
         {
@@ -141,7 +144,8 @@ public class DaylineDbContext : DbContext
         foreach (var entry in ChangeTracker.Entries())
         {
             if (entry.State != EntityState.Modified) continue;
-            if (entry.Entity is IVersioned v) v.Version++;
+            if (entry.Entity is IVersioned v)
+                v.Version = (long)entry.Property(nameof(IVersioned.Version)).OriginalValue! + 1;
         }
     }
 }
