@@ -54,7 +54,7 @@ public static class TaskRoutes
     }
 
     // All task writers (including the recurrence worker) take the same transaction-owned lock.
-    internal static async Task<object?> Write(DaylineDbContext db, Guid owner, Func<Task<object?>> action, CancellationToken ct)
+    public static async Task<object?> Write(DaylineDbContext db, Guid owner, Func<Task<object?>> action, CancellationToken ct)
     {
         if (!db.Database.IsSqlServer()) return await action();
         for (int attempt = 0; ; attempt++)

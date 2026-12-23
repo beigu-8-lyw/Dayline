@@ -22,32 +22,17 @@ jobs:
       - name: 检查禁止入库的文件与密钥
         run: python scripts/check_repo.py
 
-  # 关卡 2：单元测试。没有 tests/ 时跳过，不阻塞文档类 PR。
   test:
-    name: test
-    runs-on: ubuntu-latest
+    runs-on: windows-2022
+    env:
+      DAYLINE_TEST_LOCALDB: '1'
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-dotnet@v4
         with:
-          python-version: "3.12"
-      - name: 判断是否存在测试
-        id: probe
-        run: |
-          if [ -d tests ] && [ -n "$(find tests -name 'test_*.py' -print -quit)" ]; then
-            echo "found=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "found=false" >> "$GITHUB_OUTPUT"
-          fi
-      - name: 安装依赖
-        if: steps.probe.outputs.found == 'true'
-        run: |
-          python -m pip install --upgrade pip
-          [ -f requirements.txt ] && pip install -r requirements.txt || true
-          pip install pytest pytest-cov
-      - name: 运行单元测试
-        if: steps.probe.outputs.found == 'true'
-        run: pytest -q --cov=src --cov-report=term-missing
-      - name: 无测试则跳过
-        if: steps.probe.outputs.found == 'false'
-        run: echo "tests/ 下暂无 test_*.py，跳过（v0.1 起必须补齐）"
+          dotnet-version: 8.0.x
+      - run: dotnet tool restore
+      - run: dotnet build Dayline.sln -c Release
+      - run: dotnet ef migrations has-pending-model-changes -p src/Dayline.Infrastructure -s src/Dayline.Api --configuration Release --no-build
+      - run: sqllocaldb start MSSQLLocalDB
+      - run: dotnet test tests/Dayline.Tests -c Release --no-build
