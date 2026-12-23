@@ -34,6 +34,12 @@ public class DaylineDbContext : DbContext
         b.Entity<AppUser>(e =>
         {
             e.ToTable("AppUser", t => t.HasCheckConstraint("CK_AppUser_Name", "LEN([DisplayName]) > 0"));
+            e.ToTable(t => t.HasCheckConstraint("CK_AppUser_Credentials",
+                "([LoginName] IS NULL AND [PasswordHash] IS NULL) OR ([LoginName] IS NOT NULL AND [PasswordHash] IS NOT NULL)"));
+            e.Property(x => x.LoginName).HasMaxLength(32).IsUnicode(false);
+            e.Property(x => x.PasswordHash).HasMaxLength(512);
+            e.HasIndex(x => x.LoginName).IsUnique().HasDatabaseName("UQ_AppUser_LoginName")
+                .HasFilter("[LoginName] IS NOT NULL");
             e.Property(x => x.DisplayName).HasMaxLength(100);
             e.Property(x => x.Email).HasMaxLength(320);
             e.Property(x => x.TimeZone).HasMaxLength(100);

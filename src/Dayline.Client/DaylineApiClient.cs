@@ -8,7 +8,7 @@ namespace Dayline.Client;
 /// 共享日程与个人日程的客户端契约（设计 §10.1 DaylineApiClient）。
 /// 负责携带 Bearer 会话、If-Match 与 Idempotency-Key，并映射 409/412 等错误。
 /// </summary>
-public sealed class DaylineApiClient
+public sealed partial class DaylineApiClient
 {
     private readonly HttpClient _http;
     public DaylineApiClient(HttpClient http) => _http = http;

@@ -1,0 +1,10 @@
+**
+!src/
+!src/Dayline.Api/
+!src/Dayline.Domain/
+!src/Dayline.Infrastructure/
+!src/Dayline.*/**/*.cs
+!src/Dayline.*/*.csproj
+src/Dayline.Client/
+**/bin/
+**/obj/

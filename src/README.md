@@ -1,6 +1,33 @@
-# Dayline 日程模块（C · 个人日程与共享日程）
+# Dayline 账户与日程模块
 
-本目录是分工文件中 **C** 负责范围的实现：个人日程管理（UC20–UC24、UC43–UC45）与共享协作管理中的「共享日程与发布范围」（UC34–UC39）。
+## 启动账户窗口
+
+Windows 需要 .NET 8 SDK 和 SQL Server，默认连接本机的 MSSQLLocalDB。其他实例通过环境变量 `ConnectionStrings__Dayline` 配置。已有旧版 AppUser 表的数据库先备份，再用 SSMS 执行一次 [增量脚本](../scripts/account.sql)。新库只需执行下方初始化命令。
+
+```powershell
+dotnet dev-certs https --trust
+dotnet run --project src/Dayline.Api -- --initialize-database
+dotnet run --project src/Dayline.Api -- --urls https://localhost:7043
+```
+
+在另一终端执行 `dotnet run --project src/Dayline.Client`。如需更改服务地址，设置客户端环境变量 `DAYLINE_API_URL` 为可信 HTTPS 地址。部署时仅开放 HTTPS。客户端仅在内存中保留令牌，关闭窗口后需重新登录。点击退出登录会立即撤销当前会话。
+
+## 本地账号接口
+
+路径前缀为 `/api/v1`。用户名为 3–32 位英文字母、数字或下划线，忽略大小写，密码为 8–128 位。注册时以用户名初始化显示名，默认时区为 Asia/Shanghai。
+
+| 请求 | 行为 |
+|---|---|
+| POST /accounts | 提交 loginName、password，可选 timeZone、deviceName。返回 201 和 sessionToken、expiresAt、user |
+| POST /sessions/password | 提交 loginName、password，可选 deviceName。成功响应同注册 |
+| POST /sessions/external | 预留第三方登录扩展入口（`IExternalAuthProvider` + `AuthIdentity`），默认未启用外部平台时返回 501 |
+| GET /me | 获取本人资料和 ETag |
+| PATCH /me | 用 If-Match 携带原 ETag，修改 displayName 或 timeZone，412 时重新加载 |
+| GET /sessions | 查看本人的有效设备会话 |
+| DELETE /sessions/{id} | 撤销本人的其他会话 |
+| DELETE /sessions/current | 退出当前会话 |
+
+本人资料、会话管理及日程请求均需 `Authorization: Bearer <sessionToken>`，不接受 X-Actor-Id。会话固定有效期 7 天。每分钟同一来源地址最多发起 30 次注册或登录，同一用户名最多登录 10 次。第三方登录已在服务端与客户端预留扩展接口（`IExternalAuthProvider`、`AuthIdentity` 与 `POST /sessions/external`）。
 
 ## 目录结构
 
@@ -13,12 +40,12 @@ src/
     Services/              LocalDateRangeResolver、ScheduleAccessPolicy、
                            SharedScheduleTransitions、ScheduleRules、PayloadHash
   Dayline.Infrastructure/  EF Core DbContext 与映射（表 13/17/18/20/21）
-  Dayline.Api/             ASP.NET Core 最小 API（C 的全部端点）
+  Dayline.Api/             ASP.NET Core 最小 API（账户与日程端点）
     Services/              PersonalScheduleService、ScheduleCategoryService、
                            ReminderService、SharedScheduleService
   Dayline.Client/          WPF / MVVM 视图模型（日程卡片、编辑表单、API 客户端）
 tests/
-  Dayline.Tests/           xUnit：51 个测试，覆盖 AT-UC20~24、34~39、43~45
+  Dayline.Tests/           xUnit：覆盖账户和 AT-UC20~24、34~39、43~45
 ```
 
 ## 构建与测试
@@ -44,14 +71,9 @@ dotnet test tests/Dayline.Tests/Dayline.Tests.csproj
 | 提醒 | `ReminderService`：时间校验、同刻去重、原子领取（领取后 SENT）、取消/完成/开始后不领取 |
 | 分类删除 | `ScheduleCategoryService.DeleteAsync`：解除关联，保留日程 |
 
-## 开发期认证说明
-
-身份与会话属 A 的账号构件。本模块的接口目前以请求头 `X-Actor-Id`（GUID）与 `X-Actor-TimeZone`（IANA）提供 `ActorContext`，
-接入真实会话中间件后由同一 `ActorContext` 结构填充。**生产环境必须移除该开发期头并改为 Bearer 会话。**
-
 ## 尚未完成（依赖其他成员或后续迭代）
 
-- A 的账号/会话/成员管理构件（`Membership` 目前仅为只读投影）
+- 成员管理构件（`Membership` 目前仅为只读投影）
 - B 的智能视图、日期解析与搜索（其查询会调用本模块的日程查询接口）
 - SQL Server 迁移脚本（当前用 EF Core 模型 + InMemory 测试；迁移由团队统一生成）
-- WPF 视图（XAML）与应用程序壳，仅提供了 ViewModel 与 API 客户端
+- 日程模块的 WPF 视图与导航，目前窗口仅提供账户相关操作

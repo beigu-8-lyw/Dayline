@@ -51,5 +51,8 @@ public class AccountProjectEntityTests
         Assert.Contains("FOREIGN KEY ([OwnerId], [AreaId]) REFERENCES [Area] ([OwnerId], [Id])", sql);
         Assert.Contains("[Version] rowversion NOT NULL", sql);
         Assert.Contains("CK_PersonalProject_Status", sql);
+        Assert.Contains("CK_AppUser_Credentials", sql);
+        Assert.Contains("[PasswordHash] nvarchar(512) NULL", sql);
+        Assert.Contains("UNIQUE INDEX [UQ_AppUser_LoginName] ON [AppUser] ([LoginName]) WHERE [LoginName] IS NOT NULL", sql);
     }
 }
