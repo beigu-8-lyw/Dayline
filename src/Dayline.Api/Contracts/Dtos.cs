@@ -1,6 +1,15 @@
 namespace Dayline.Api.Contracts;
 
-//----------账号登录与授权-------
+//----------账号登录注册与授权-------
+public sealed record LoginRequest(string? Email, string? Password);
+public sealed record LoginResponse(string Token);
+    
+public sealed record RegisterRequest(string? Email , string? Password,string? DisplayName,DateTime? TimeZone);
+public sealed record RegisterResponse(string Token);
+
+public sealed record UserProfileDto(Guid Id, string DisplayName, string Email, string TimeZone);
+
+public sealed record AuthSessionResponse(string SessionToken, DateTime ExpiresAt, UserProfileDto User);
 
 
 // ---------- 个人日程 ----------
