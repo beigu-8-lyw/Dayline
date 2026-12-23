@@ -1,4 +1,8 @@
-# Dayline 日程模块（C · 个人日程与共享日程）
+# Dayline 任务与日程模块
+
+B 负责 UC10–UC17、UC19、UC29 和 UC36–UC38。任务接口位于 `Dayline.Api/TaskRoutes.cs`，日程维护沿用已有共享服务。参见 [验收与联调](../docs/05-test/B-acceptance.md)。
+
+## 日程模块原始范围
 
 本目录是分工文件中 **C** 负责范围的实现：个人日程管理（UC20–UC24、UC43–UC45）与共享协作管理中的「共享日程与发布范围」（UC34–UC39）。
 
@@ -52,6 +56,6 @@ dotnet test tests/Dayline.Tests/Dayline.Tests.csproj
 ## 尚未完成（依赖其他成员或后续迭代）
 
 - A 的账号/会话/成员管理构件（`Membership` 目前仅为只读投影）
-- B 的智能视图、日期解析与搜索（其查询会调用本模块的日程查询接口）
-- SQL Server 迁移脚本（当前用 EF Core 模型 + InMemory 测试；迁移由团队统一生成）
-- WPF 视图（XAML）与应用程序壳，仅提供了 ViewModel 与 API 客户端
+- C 的智能视图、日期解析与搜索需要接入任务及日程查询
+- SQL Server 初始迁移已提供，其他模块合并后需增量迁移
+- B 已提供任务和共享维护控件及独立演示，正式主窗口和个人日程 XAML 尚待集成

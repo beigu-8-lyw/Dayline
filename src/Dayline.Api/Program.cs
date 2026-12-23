@@ -1,4 +1,5 @@
 using System.Globalization;
+using Dayline.Api;
 using Dayline.Api.Common;
 using Dayline.Api.Contracts;
 using Dayline.Api.Services;
@@ -11,6 +12,8 @@ builder.Services.AddDbContext<DaylineDbContext>(o =>
     o.UseSqlServer(builder.Configuration.GetConnectionString("Dayline")
         ?? "Server=(localdb)\\MSSQLLocalDB;Database=Dayline;Trusted_Connection=True;TrustServerCertificate=True"));
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddScoped<TaskService>();
+builder.Services.AddHostedService<RecurrenceWorker>();
 builder.Services.AddScoped<PersonalScheduleService>();
 builder.Services.AddScoped<ScheduleCategoryService>();
 builder.Services.AddScoped<ReminderService>();
@@ -19,6 +22,7 @@ builder.Services.AddScoped<SharedScheduleService>();
 var app = builder.Build();
 
 app.UseMiddleware<ActorContextMiddleware>();
+app.MapTasks();
 
 // ---------- 个人日程（UC20–UC24） ----------
 app.MapGet("/api/v1/personal-schedules", async (HttpContext http, PersonalScheduleService svc,
@@ -118,51 +122,7 @@ app.MapPost("/api/v1/reminders/claim", async (HttpContext http, ReminderService 
 });
 
 // ---------- 共享项目日程（UC34–UC39） ----------
-app.MapGet("/api/v1/shared-projects/{p:guid}/schedules", async (HttpContext http, SharedScheduleService svc,
-    Guid p, CancellationToken ct) =>
-{
-    var actor = http.GetActor();
-    return actor is null ? ApiErrors.Unauthenticated() : await svc.ListAsync(actor, p, ct);
-});
-
-app.MapPost("/api/v1/shared-projects/{p:guid}/schedules", async (HttpContext http, SharedScheduleService svc,
-    Guid p, PublishSharedScheduleRequest req, CancellationToken ct) =>
-{
-    var actor = http.GetActor();
-    if (actor is null) return ApiErrors.Unauthenticated();
-    return await svc.PublishAsync(actor, p, req, http.Request.Headers["Idempotency-Key"].FirstOrDefault(), ct);
-});
-
-app.MapGet("/api/v1/shared-schedules/{id:guid}", async (HttpContext http, SharedScheduleService svc,
-    Guid id, CancellationToken ct) =>
-{
-    var actor = http.GetActor();
-    return actor is null ? ApiErrors.Unauthenticated() : await svc.GetAsync(actor, id, ct);
-});
-
-app.MapPatch("/api/v1/shared-schedules/{id:guid}", async (HttpContext http, SharedScheduleService svc,
-    Guid id, PatchSharedScheduleRequest req, CancellationToken ct) =>
-{
-    var actor = http.GetActor();
-    if (actor is null) return ApiErrors.Unauthenticated();
-    return await svc.PatchAsync(actor, id, req, http.Request.Headers.IfMatch.FirstOrDefault(), ct);
-});
-
-app.MapPut("/api/v1/shared-schedules/{id:guid}/completion", async (HttpContext http, SharedScheduleService svc,
-    Guid id, CancellationToken ct) =>
-{
-    var actor = http.GetActor();
-    if (actor is null) return ApiErrors.Unauthenticated();
-    return await svc.CompleteAsync(actor, id, http.Request.Headers.IfMatch.FirstOrDefault(), ct);
-});
-
-app.MapPut("/api/v1/shared-schedules/{id:guid}/cancellation", async (HttpContext http, SharedScheduleService svc,
-    Guid id, CancellationToken ct) =>
-{
-    var actor = http.GetActor();
-    if (actor is null) return ApiErrors.Unauthenticated();
-    return await svc.CancelAsync(actor, id, http.Request.Headers.IfMatch.FirstOrDefault(), ct);
-});
+app.MapSharedSchedules();
 
 app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
 

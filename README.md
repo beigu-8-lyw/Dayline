@@ -72,6 +72,14 @@ scripts/       仓库卫生检查等工具
 
 ## 快速开始
 
+### B 模块本地演示
+
+在 Windows 和 .NET 8 SDK 环境中，从仓库根目录运行 `dotnet run --project demo`。演示使用临时内存库和回环地址，关闭窗口后清空数据。可直接操作收件箱、任务与清单、标签、重复计划，以及两位成员的共享日程。
+
+详见 [B 模块验收与联调](docs/05-test/B-acceptance.md)。SQL Server 模式使用 `ConnectionStrings__Dayline`，现有 `.env.example` 中的 PostgreSQL 示例不适用于该 API。
+
+### 仓库初始化
+
 ```bash
 git clone https://github.com/beigu-8-lyw/Dayline.git
 cd Dayline
