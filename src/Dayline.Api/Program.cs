@@ -1,4 +1,5 @@
 using System.Globalization;
+using Dayline.Api;
 using Dayline.Api.Common;
 using Dayline.Api.Contracts;
 using Dayline.Api.Services;
@@ -11,6 +12,7 @@ builder.Services.AddDbContext<DaylineDbContext>(o =>
     o.UseSqlServer(builder.Configuration.GetConnectionString("Dayline")
         ?? "Server=(localdb)\\MSSQLLocalDB;Database=Dayline;Trusted_Connection=True;TrustServerCertificate=True"));
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddScoped<TaskService>();
 builder.Services.AddScoped<PersonalScheduleService>();
 builder.Services.AddScoped<ScheduleCategoryService>();
 builder.Services.AddScoped<ReminderService>();
@@ -19,6 +21,7 @@ builder.Services.AddScoped<SharedScheduleService>();
 var app = builder.Build();
 
 app.UseMiddleware<ActorContextMiddleware>();
+app.MapTasks();
 
 // ---------- 个人日程（UC20–UC24） ----------
 app.MapGet("/api/v1/personal-schedules", async (HttpContext http, PersonalScheduleService svc,
