@@ -5,6 +5,7 @@ skinparam defaultFontName Microsoft YaHei
 skinparam packageStyle rectangle
 skinparam shadowing false
 actor "个人任务所有者" as Owner
+actor "Windows 系统通知服务" as WinToast
 rectangle "个人日程管理" {
   package "个人日程" {
     usecase "UC20 查看个人日程" as UC20
@@ -17,6 +18,7 @@ rectangle "个人日程管理" {
     usecase "UC43 管理日程分类" as UC43
     usecase "UC44 设置日程提醒" as UC44
     usecase "UC45 接收日程提醒" as UC45
+    usecase "UC46 弹出 Windows 日程通知" as UC46
   }
 }
 Owner -- UC20
@@ -27,5 +29,8 @@ Owner -- UC24
 Owner -- UC43
 Owner -- UC44
 Owner -- UC45
-caption 仅本人在线接收，同一提醒只展示一次。
+Owner -- UC46
+UC45 ..> UC46 : <<include>>
+UC46 -- WinToast
+caption 仅本人在线领取提醒并触发 Windows 系统通知弹窗，同一提醒只展示一次。
 @enduml

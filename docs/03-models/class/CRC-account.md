@@ -9,20 +9,20 @@ UC01–UC02、UC40–UC42 · [图源](class-01-account.puml) · [PNG](class-01-a
 | 类名（Class） | User |
 |---|---|
 | **职责（Responsibilities）** | **协作者（Collaborators）** |
-| - 维护账号标识、显示名称、邮箱、用户时区与创建时间，作为全部个人资源的归属主体（BR01、BR02） | `AuthIdentity`、`UserSession` |
+| - 维护账号标识、本地登录用户名与密码哈希、显示名称、邮箱、用户时区与创建时间，作为全部个人资源的归属主体（UC01、BR01、BR02） | `AuthIdentity`、`UserSession` |
 | - 拥有并管理本人的领域分区、个人项目、任务、标签及个人日程（UC03–UC09、UC20–UC24） | `Area`、`PersonalProject` |
 | - 创建共享项目并自动成为发起者，或接受发给本人的邀请成为共享项目参与者（UC31、UC33） | `SharedProject`、`ProjectMembership`、`Invitation` |
 | UC40–41 读取本人资料，校验显示名与时区。时区改变后刷新日期视图，不改外部身份 | UserSession、SmartViewQueryService |
 
 ---
 
-### CRC-P02：AuthIdentity（第三方认证身份）
+### CRC-P02：AuthIdentity（预留第三方认证身份）
 
 | 类名（Class） | AuthIdentity |
 |---|---|
 | **职责（Responsibilities）** | **协作者（Collaborators）** |
-| - 维护第三方认证提供方标识、外部用户唯一 ID 及绑定时间（UC01） | `User` |
-| - 校验第三方认证结果有效性及其与本次登录请求的关联，重复登录同一已绑定外部身份时解析为同一账号（UC01） | `UserSession` |
+| - 作为预留第三方登录扩展实体，维护外部身份提供方标识、外部用户稳定主体 ID 及绑定时间 | `User` |
+| - 配合 `IExternalAuthProvider` 扩展接口，在接入外部身份提供方时将同一外部身份唯一解析至已绑定账号并复用会话签发 | `UserSession` |
 
 ---
 
