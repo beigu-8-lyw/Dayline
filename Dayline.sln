@@ -21,6 +21,8 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "demo", "demo", "{A39C23D2-F
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Dayline.Demo", "demo\Dayline.Demo.csproj", "{10E8336E-E468-48D7-95BC-DAEB27CE0A85}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Dayline.Notifications", "src\Dayline.Notifications\Dayline.Notifications.csproj", "{4ED859E8-7C07-4E4C-8B38-02C6D23C35C2}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -51,6 +53,10 @@ Global
 		{10E8336E-E468-48D7-95BC-DAEB27CE0A85}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{10E8336E-E468-48D7-95BC-DAEB27CE0A85}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{10E8336E-E468-48D7-95BC-DAEB27CE0A85}.Release|Any CPU.Build.0 = Release|Any CPU
+		{4ED859E8-7C07-4E4C-8B38-02C6D23C35C2}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{4ED859E8-7C07-4E4C-8B38-02C6D23C35C2}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{4ED859E8-7C07-4E4C-8B38-02C6D23C35C2}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{4ED859E8-7C07-4E4C-8B38-02C6D23C35C2}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -62,5 +68,6 @@ Global
 		{268123E3-7F79-400A-AF97-E3949B6156D9} = {0B2D9A29-92D1-44A7-BCA3-0160771DEA2F}
 		{3635CEB4-0683-4CD0-85BD-1530B50A324B} = {A2475333-FAEB-42A8-9B64-00E8F382FB90}
 		{10E8336E-E468-48D7-95BC-DAEB27CE0A85} = {A39C23D2-F2C0-258D-165A-CF1E7FEE6E7B}
+		{4ED859E8-7C07-4E4C-8B38-02C6D23C35C2} = {A2475333-FAEB-42A8-9B64-00E8F382FB90}
 	EndGlobalSection
 EndGlobal
