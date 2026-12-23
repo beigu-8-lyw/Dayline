@@ -19,7 +19,7 @@ skinparam enum {
 
 skinparam defaultFontName Microsoft YaHei
 class User <<external>>
-package "个人日程（UC20–UC24、UC43–UC45）" {
+package "个人日程（UC20–UC24、UC43–UC46）" {
   class PersonalSchedule {
     +id: String
     +title: String

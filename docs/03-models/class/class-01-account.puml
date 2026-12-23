@@ -21,6 +21,8 @@ skinparam defaultFontName Microsoft YaHei
 package "账号与认证（UC01–UC02、UC40–UC42）" {
   class User {
     +id: String
+    +loginName: String
+    +passwordHash: String
     +displayName: String
     +email: String
     +timezone: String
@@ -52,7 +54,7 @@ package "账号与认证（UC01–UC02、UC40–UC42）" {
     +invalidate(): void
   }
 }
-User "1" *-- "1..*" AuthIdentity : 绑定
+User "1" *-- "0..*" AuthIdentity : 预留绑定
 User "1" *-- "0..*" UserSession : 持有
 
 

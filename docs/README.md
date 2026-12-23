@@ -16,8 +16,8 @@
 ## 核心文档
 
 - [过程模型选型论证](01-charter/过程模型选型论证.md) —— 结论：用例驱动的增量迭代（Scrum 剪裁 + 用例驱动 + 规格先行）
-- [Dayline日程管理软件需求规格说明书（SRS v0.4）](02-requirements/Dayline-SRS-v0.4.docx) —— 45 个功能用例（`UC01–UC45`）、2 项非功能验收用例（`UC-NF-01/02`）、22 条业务规则（`BR01–BR22`），覆盖 `v0.1–v0.4`
-- [变更记录](02-requirements/变更记录.md) —— 变更流程、基线台账（`BL-0.4`）与变更日志（`CHG-001`、`CHG-002`、`CHG-003`）
+- [Dayline日程管理软件需求规格说明书（SRS v0.4）](02-requirements/Dayline-SRS-v0.4.docx) —— 46 个功能用例（`UC01–UC46`）、2 项非功能验收用例（`UC-NF-01/02`）、22 条业务规则（`BR01–BR22`），覆盖 `v0.1–v0.4`
+- [变更记录](02-requirements/变更记录.md) —— 变更流程、基线台账（`BL-0.4`）与变更日志（`CHG-001`–`CHG-004`）
 - [访谈纪要](02-requirements/访谈纪要.md) —— 干系人访谈提纲与记录模板
 - [需求分析模型包](03-models/) —— [用例图与活动图](03-models/uc/README.md) · [领域类图与 CRC](03-models/class/README.md) · [关键类状态图](03-models/state/README.md)
 - [GitHub 上传与提交规范](GitHub上传与提交规范.md) —— 分支、PR、Issue、大文件、密钥处理
@@ -33,4 +33,4 @@
 每张图一个 PR；源文件与导出图同一次提交；文件名与 SRS 中的编号一致。
 
 
-[验收追溯矩阵](02-requirements/验收追溯.md)覆盖五个子系统、18 个实体和 45 个用例。
+[验收追溯矩阵](02-requirements/验收追溯.md)覆盖五个子系统、18 个实体和 46 个用例。
