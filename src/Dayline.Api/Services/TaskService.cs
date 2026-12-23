@@ -27,6 +27,17 @@ public record ChecklistInput(CheckInput[]? Items);
 public sealed partial class TaskService(DaylineDbContext db, TimeProvider clock)
 {
     private DateTime Now => clock.GetUtcNow().UtcDateTime;
+
+    public async Task<IResult> Targets(Guid owner)
+    {
+        var projects = db.PersonalProjects.Where(p => p.OwnerId == owner && p.Status == "ACTIVE");
+        return Results.Ok(new
+        {
+            projects = await projects.OrderBy(p => p.Title).Select(p => new { p.Id, p.Title, p.AreaId }).ToListAsync(),
+            headings = await db.ProjectHeadings.Where(h => !h.Archived && projects.Any(p => p.Id == h.ProjectId))
+                .OrderBy(h => h.Title).ToListAsync()
+        });
+    }
     private IQueryable<TaskItem> Owned(Guid owner) => db.Tasks.Where(t => t.OwnerId == owner)
         .Include(t => t.Tags).Include(t => t.Checklist).AsSplitQuery();
 

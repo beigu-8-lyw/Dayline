@@ -27,6 +27,7 @@ public static class TaskRoutes
         g.MapGet("/tasks", (HttpContext h, TaskService s, Guid? projectId, Guid? headingId, Guid? tagId, bool? inbox)
             => s.List(Owner(h), projectId, headingId, tagId, inbox));
         g.MapGet("/projects/{id:guid}/progress", (HttpContext h, TaskService s, Guid id) => s.Progress(Owner(h), id));
+        g.MapGet("/tasks/targets", (HttpContext h, TaskService s) => s.Targets(Owner(h)));
         g.MapGet("/tasks/{id:guid}", (HttpContext h, TaskService s, Guid id) => s.Get(Owner(h), id));
         g.MapGet("/tasks/{id:guid}/recurrence", (HttpContext h, TaskService s, Guid id)
             => s.Recurrence(h.GetActor()!, id, null, null));
