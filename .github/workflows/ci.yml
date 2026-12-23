@@ -33,6 +33,7 @@ jobs:
           dotnet-version: 8.0.x
       - run: dotnet tool restore
       - run: dotnet build Dayline.sln -c Release
+      - run: dotnet demo/bin/Release/net8.0-windows/Dayline.Demo.dll --smoke
       - run: dotnet ef migrations has-pending-model-changes -p src/Dayline.Infrastructure -s src/Dayline.Api --configuration Release --no-build
       - run: sqllocaldb start MSSQLLocalDB
       - run: dotnet test tests/Dayline.Tests -c Release --no-build

@@ -10,6 +10,7 @@ public partial class SharedScheduleEditor : UserControl
     private SharedRow? row;
     private string path = "";
     public event EventHandler? Changed;
+    public string ScheduleTitle => TitleField.Text;
 
     public SharedScheduleEditor()
     {

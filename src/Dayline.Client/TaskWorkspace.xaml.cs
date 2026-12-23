@@ -20,6 +20,7 @@ public partial class TaskWorkspace : UserControl
     private int selection;
     private int projectSelection;
     public event EventHandler? Changed;
+    public int TaskCount => Rows.Items.Count;
 
     public TaskWorkspace()
     {
