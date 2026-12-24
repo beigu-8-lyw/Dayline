@@ -10,6 +10,7 @@ public sealed partial class TaskService
     {
         var t = await Owned(owner).SingleOrDefaultAsync(x => x.Id == id);
         if (t == null) return ApiErrors.NotFound();
+        if (await Locked(t)) return ReadOnlyProject();
         if (!ETags.Matches(version, t.Version)) return ApiErrors.PreconditionFailed();
         var seen = new HashSet<Guid>();
         if (input.Items == null || input.Items.Any(i => string.IsNullOrWhiteSpace(i?.Content)
@@ -79,6 +80,7 @@ public sealed partial class TaskService
         if (p == null) return ApiErrors.NotFound();
         var links = await db.ProjectTags.Where(x => x.OwnerId == owner && x.ProjectId == id).ToListAsync();
         if (selection == null) return Reply(p, new { p.Version, tagIds = links.Select(x => x.TagId) });
+        if (p.Status != "ACTIVE") return ReadOnlyProject();
         if (!ETags.Matches(version, p.Version)) return ApiErrors.PreconditionFailed();
         var ids = selection.TagIds?.Distinct().ToArray();
         if (ids == null || !await ValidTags(owner, ids)) return ApiErrors.Validation("标签无效");

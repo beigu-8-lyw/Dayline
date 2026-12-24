@@ -35,7 +35,7 @@ public sealed partial class TaskService(DaylineDbContext db, TimeProvider clock)
         {
             projects = await projects.OrderBy(p => p.Title).Select(p => new { p.Id, p.Title, p.AreaId }).ToListAsync(),
             headings = await db.ProjectHeadings.Where(h => !h.Archived && projects.Any(p => p.Id == h.ProjectId))
-                .OrderBy(h => h.Title).ToListAsync()
+                .OrderBy(h => h.SortOrder).ThenBy(h => h.Title).ToListAsync()
         });
     }
     private IQueryable<TaskItem> Owned(Guid owner) => db.Tasks.Where(t => t.OwnerId == owner)
@@ -57,6 +57,8 @@ public sealed partial class TaskService(DaylineDbContext db, TimeProvider clock)
     {
         var q = Owned(owner).AsNoTracking();
         if (projectId != null) q = q.Where(t => t.ProjectId == projectId);
+        else q = q.Where(t => t.ProjectId == null || db.PersonalProjects.Any(p =>
+            p.OwnerId == owner && p.Id == t.ProjectId && p.Status == "ACTIVE"));
         if (headingId != null) q = q.Where(t => t.HeadingId == headingId);
         if (tagId != null) q = q.Where(t => t.Tags.Any(x => x.TagId == tagId));
         if (inbox == true) q = q.Where(t => t.ProjectId == null && !t.IsSomeday && t.CompletedAt == null);
@@ -100,6 +102,7 @@ public sealed partial class TaskService(DaylineDbContext db, TimeProvider clock)
         var t = id == null ? new TaskItem { OwnerId = owner, CreatedAt = Now }
             : await Owned(owner).SingleOrDefaultAsync(x => x.Id == id);
         if (t == null) return ApiErrors.NotFound();
+        if (await Locked(t)) return ReadOnlyProject();
         if (id != null && !ETags.Matches(version, t.Version)) return ApiErrors.PreconditionFailed();
         var title = Has("title") ? edit.Title?.Trim() : t.Title;
         if (title is not { Length: > 0 and <= 200 }) return ApiErrors.Validation("标题须为 1–200 字符", "title");
@@ -111,7 +114,7 @@ public sealed partial class TaskService(DaylineDbContext db, TimeProvider clock)
         if (project != null && !await db.PersonalProjects.AnyAsync(p =>
             p.Id == project && p.OwnerId == owner && p.Status == "ACTIVE"))
             return ApiErrors.Validation("目标项目不可用", "projectId");
-        if (heading != null && !await db.ProjectHeadings.AnyAsync(h =>
+        if (heading != null && (heading != t.HeadingId || project != t.ProjectId) && !await db.ProjectHeadings.AnyAsync(h =>
             h.Id == heading && h.ProjectId == project && !h.Archived))
             return ApiErrors.Validation("请选择目标项目下的有效分组", "headingId");
         if (Has("tagIds"))
@@ -140,6 +143,7 @@ public sealed partial class TaskService(DaylineDbContext db, TimeProvider clock)
     {
         var t = await Owned(owner).SingleOrDefaultAsync(x => x.Id == id);
         if (t == null) return ApiErrors.NotFound();
+        if (await Locked(t)) return ReadOnlyProject();
         Guid? nextInstanceId = null;
         if (input.Completed != (t.CompletedAt != null))
         {
@@ -155,6 +159,7 @@ public sealed partial class TaskService(DaylineDbContext db, TimeProvider clock)
     {
         var t = await Owned(owner).SingleOrDefaultAsync(x => x.Id == id);
         if (t == null) return ApiErrors.NotFound();
+        if (await Locked(t)) return ReadOnlyProject();
         if (!ETags.Matches(version, t.Version)) return ApiErrors.PreconditionFailed();
         t.DeletedAt = t.UpdatedAt = Now;
         var rule = await db.Rules.SingleOrDefaultAsync(r => r.SourceTaskId == id && r.OwnerId == owner);

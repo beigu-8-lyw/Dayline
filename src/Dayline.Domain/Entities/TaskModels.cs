@@ -1,17 +1,30 @@
 namespace Dayline.Domain.Entities;
 
+public class Area : IVersioned
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid OwnerId { get; set; }
+    public string Name { get; set; } = "";
+    public int SortOrder { get; set; }
+    public long Version { get; set; } = 1;
+}
+
 public class PersonalProject : IVersioned
 {
     public Guid Id { get; set; }
     public Guid OwnerId { get; set; }
     public Guid? AreaId { get; set; }
     public string Title { get; set; } = "";
+    public string? Goal { get; set; }
+    public DateTime? ClosedAt { get; set; }
     public string Status { get; set; } = "ACTIVE";
     public long Version { get; set; } = 1;
 }
 
-public class ProjectHeading
+public class ProjectHeading : IVersioned
 {
+    public int SortOrder { get; set; }
+    public long Version { get; set; } = 1;
     public Guid Id { get; set; }
     public Guid ProjectId { get; set; }
     public string Title { get; set; } = "";

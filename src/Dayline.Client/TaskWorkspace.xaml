@@ -16,6 +16,7 @@
   <TextBlock DockPanel.Dock="Bottom" Name="Feedback" Foreground="#9D451B" Margin="4,10" TextWrapping="Wrap"/>
   <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
    <TextBlock FontWeight="Bold" FontSize="22" Text="任务" VerticalAlignment="Center" Margin="0,0,16,0"/>
+   <Button DockPanel.Dock="Right" Tag="projects">个人项目</Button>
    <Button DockPanel.Dock="Right" Tag="refresh">刷新</Button>
    <Button DockPanel.Dock="Right" Tag="quick">加入收件箱</Button>
    <TextBox Name="Quick" KeyDown="QuickKey" ToolTip="输入标题，按回车快速收集"/>

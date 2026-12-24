@@ -52,3 +52,19 @@ public record RuleData(string Frequency, int IntervalCount, DateOnly StartDate, 
 public record RuleResponse(RuleData? Rule);
 public record ProjectLabels(Guid[] TagIds, long Version);
 public record SharedRow(Guid Id, string Title, DateTime StartAt, DateTime EndAt, string Status, long Version);
+
+public record AreaRow(Guid? Id, string Name, int SortOrder, long Version);
+public record ProjectIndex(AreaRow[] Areas, ProjectSummary[] Projects);
+public record ProjectSummary(Guid Id, string Title, Guid? AreaId, string Status, DateTime? ClosedAt)
+{
+    public string Label => Status == "ACTIVE" ? Title :
+        $"{(Status == "COMPLETED" ? "已完成" : "已归档")} · {Title}  {ClosedAt:yyyy-MM-dd}";
+}
+public record ProjectRow(Guid Id, string Title, string? Goal, Guid? AreaId, string Status, long Version);
+public record HeadingRow(Guid Id, string Title, int SortOrder, bool Archived, long Version)
+{
+    public string Label => Archived ? $"{Title}（已归档）" : Title;
+}
+public record ProjectTask(Guid Id, string Title, Guid? HeadingId, DateTime? CompletedAt);
+public record ProjectDetail(ProjectRow Project, HeadingRow[] Headings, ProjectTask[] Tasks,
+    int Total, int Completed, double? Progress);
