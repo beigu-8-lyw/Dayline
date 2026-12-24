@@ -4,7 +4,7 @@ B 负责 UC10–UC17、UC19、UC29 和 UC36–UC38。任务接口位于 `Dayline
 
 ## 日程模块原始范围
 
-本目录是分工文件中 **C** 负责范围的实现：个人日程管理（UC20–UC24、UC43–UC45）与共享协作管理中的「共享日程与发布范围」（UC34–UC39）。
+本目录是分工文件中 **C** 负责范围的实现：个人日程管理（UC20–UC24、UC43–UC46）与共享协作管理中的「共享日程与发布范围」（UC34–UC39）。
 
 ## 目录结构
 
@@ -20,9 +20,13 @@ src/
   Dayline.Api/             ASP.NET Core 最小 API（C 的全部端点）
     Services/              PersonalScheduleService、ScheduleCategoryService、
                            ReminderService、SharedScheduleService
-  Dayline.Client/          WPF / MVVM 视图模型（日程卡片、编辑表单、API 客户端）
+  Dayline.Notifications/   UC46 通知派发（不依赖 WPF，可单元测试）
+                           ReminderToastDispatcher、InAppBannerQueue、ReminderPollingService、
+                           IReminderNotificationStore（内存/文件）、HttpReminderClaimSource
+  Dayline.Client/          WPF / MVVM（日程卡片、编辑表单、API 客户端）
+                           WindowsToastNotificationService、ReminderCenterControl、ScheduleDetailWindow
 tests/
-  Dayline.Tests/           xUnit：51 个测试，覆盖 AT-UC20~24、34~39、43~45
+  Dayline.Tests/           xUnit：73 个测试，覆盖 AT-UC20~24、34~39、43~46
 ```
 
 ## 构建与测试
@@ -34,7 +38,7 @@ dotnet test tests/Dayline.Tests/Dayline.Tests.csproj
 
 - 需要 **.NET 8 SDK**。
 - 测试用 **EF Core InMemory** 数据库，不需要 SQL Server。
-- `Dayline.Client` 为 `net8.0-windows`（WPF），在 Linux 上不会被测试项目引用。
+- `Dayline.Client` 与 `demo` 为 `net8.0-windows10.0.19041.0`（WPF + Windows Toast 所需），在 Linux 上不会被测试项目引用。
 
 ## 实现要点（对应设计规约 v1.1）
 
@@ -47,6 +51,15 @@ dotnet test tests/Dayline.Tests/Dayline.Tests.csproj
 | 乐观锁 | `If-Match` 比对 `Version`，不匹配返回 412 |
 | 提醒 | `ReminderService`：时间校验、同刻去重、原子领取（领取后 SENT）、取消/完成/开始后不领取 |
 | 分类删除 | `ScheduleCategoryService.DeleteAsync`：解除关联，保留日程 |
+| UC46 Windows 通知 | `Dayline.Notifications.ReminderToastDispatcher`（领取 → 按 reminderId 去重 → 调 presenter → 留痕）；`WindowsToastNotificationService` 调 Windows Toast；不可用时降级 `InAppBannerQueue` |
+
+## UC46 说明
+
+- `ReminderToastDispatcher.PollOnceAsync()`：调用 `POST /api/v1/reminders/claim` → 按 reminderId 本地去重 → 调 `IReminderNotificationPresenter.ShowAsync` → 记 `NotificationRecord`（Shown / DegradedToInApp）。
+- 同一提醒至多弹一次（`IReminderNotificationStore` 持久化到 `%LOCALAPPDATA%\Dayline\notifications.json`）。
+- 点击通知 → `NotificationActivated(scheduleId)` → UI 激活主窗口并打开 `ScheduleDetailWindow`（`GET /api/v1/personal-schedules/{id}`）。
+- 不调用任何完成接口，日程保持原完成状态。
+- Demo「日程提醒」页签可手动触发；`--smoke` 使用 `InAppOnlyPresenter`，不会在 CI 弹 Toast。
 
 ## 开发期认证说明
 

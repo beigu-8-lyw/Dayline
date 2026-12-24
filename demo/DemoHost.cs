@@ -18,6 +18,7 @@ public sealed class DemoHost : IAsyncDisposable
     public Guid Partner { get; } = Guid.NewGuid();
     public Guid Schedule { get; } = Guid.NewGuid();
     public Guid Project { get; } = Guid.NewGuid();
+    public Guid ReminderScheduleId { get; } = Guid.NewGuid();
 
     public DemoHost()
     {
@@ -28,11 +29,15 @@ public sealed class DemoHost : IAsyncDisposable
         builder.Services.AddSingleton(TimeProvider.System);
         builder.Services.AddScoped<TaskService>();
         builder.Services.AddScoped<SharedScheduleService>();
+        builder.Services.AddScoped<PersonalScheduleService>();
+        builder.Services.AddScoped<ScheduleCategoryService>();
+        builder.Services.AddScoped<ReminderService>();
         builder.Services.AddHostedService<RecurrenceWorker>();
         app = builder.Build();
         app.UseMiddleware<ActorContextMiddleware>();
         app.MapTasks();
         app.MapSharedSchedules();
+        app.MapPersonalSchedules();
     }
 
     public async Task Start()
@@ -54,6 +59,21 @@ public sealed class DemoHost : IAsyncDisposable
                 Scope = Dayline.Domain.Enums.ScheduleScope.ALL_MEMBERS,
                 Title = "团队评审", StartAt = now.AddHours(1), EndAt = now.AddHours(2),
                 CreatedAt = now, UpdatedAt = now, Version = 1 });
+        // UC46 演示：一条已到期的提醒（开始时间在未来 1 小时，提醒时间在过去 1 分钟）
+        var remindScheduleId = ReminderScheduleId;
+        var remindSchedule = new PersonalSchedule
+        {
+            Id = remindScheduleId, OwnerId = Owner, Title = "项目评审会",
+            StartAt = now.AddHours(1), EndAt = now.AddHours(2),
+            CreatedAt = now, UpdatedAt = now, Version = 1
+        };
+        db.Add(remindSchedule);
+        db.Add(new ScheduleReminder
+        {
+            Id = Guid.NewGuid(), ScheduleId = remindScheduleId,
+            RemindAt = now.AddMinutes(-1), ReminderType = "IN_APP",
+            Status = Dayline.Domain.Enums.ReminderStatus.PENDING, Version = 1
+        });
         await db.SaveChangesAsync();
         app.Urls.Add("http://127.0.0.1:0");
         await app.StartAsync();

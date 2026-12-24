@@ -1,10 +1,14 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net8.0-windows</TargetFramework>
+    <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
     <OutputType>WinExe</OutputType>
     <UseWPF>true</UseWPF>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <!-- CI 以 demo/bin/<Configuration>/net8.0-windows/Dayline.Demo.dll 运行冒烟测试；
+         TFM 提升为 Windows 10 SDK 后仍保留该输出路径。 -->
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <OutputPath>bin\$(Configuration)\net8.0-windows\</OutputPath>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../src/Dayline.Client/Dayline.Client.csproj"/>
