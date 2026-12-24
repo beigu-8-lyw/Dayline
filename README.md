@@ -2,6 +2,19 @@
 
 2026 年秋季《软件工程课程设计》项目仓库。
 
+## 用 Docker Compose 启动服务器
+
+在仓库根目录运行。默认使用 SQL Server 2022 Developer 进行开发测试，数据库容器指定为 linux/amd64，ARM 主机需要能运行 amd64 镜像。WPF 客户端单独在 Windows 上运行。
+
+1. 首次配置执行 `cp -n .env.example .env`，已有文件请对照模板补充变量。
+2. 阅读并同意 SQL Server 许可条款后，在 `.env` 设置 `ACCEPT_EULA=Y`。将 `openssl rand -hex 24` 的输出加上前缀 `Aa1!` 作为 `MSSQL_SA_PASSWORD`，保管好该文件。
+3. 执行 `docker compose up -d --build`。通过 `docker compose ps` 和 `docker compose logs -f api` 查看启动状态。
+4. 执行 `curl -i http://127.0.0.1:8000/api/v1/me`，未登录时应返回 401。修改 `APP_PORT` 后请替换端口。
+
+API 等待数据库健康检查通过后应用 EF Core 迁移。升级前请备份，旧版无迁移历史的数据库请先参照[升级说明](src/README.md)。执行 `docker compose down` 会保留数据卷。更改环境变量不会重置已有数据库的 sa 密码。
+
+SQL Server 不映射宿主机端口。API 仅绑定回环地址，对外提供服务时请在宿主机配置 HTTPS 反向代理，并将客户端的 `DAYLINE_API_URL` 设为可信 HTTPS 地址。当前 API 使用 sa 初始化和访问数据库，生产部署前应拆分初始化权限和应用权限，并选择适用的 SQL Server 版本。
+
 ## 项目章程
 
 ### 背景与目标

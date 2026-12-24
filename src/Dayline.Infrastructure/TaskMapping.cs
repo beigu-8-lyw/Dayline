@@ -15,7 +15,9 @@ public partial class DaylineDbContext
 
     private static void ConfigureTasks(ModelBuilder b)
     {
-        var projects = b.Entity<PersonalProject>().ToTable("PersonalProject");
+        var projects = b.Entity<PersonalProject>().ToTable("PersonalProject", t =>
+            t.HasCheckConstraint("CK_PersonalProject_Status",
+                "([Status] = 'ACTIVE' AND [ClosedAt] IS NULL) OR ([Status] IN ('COMPLETED', 'ARCHIVED') AND [ClosedAt] IS NOT NULL)"));
         var areas = b.Entity<Area>().ToTable("Area");
         areas.Property(a => a.Name).HasMaxLength(200);
         projects.Property(p => p.Goal).HasMaxLength(2000);

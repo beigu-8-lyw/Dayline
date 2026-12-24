@@ -1,4 +1,8 @@
-using System.Globalization;
+using System.Threading.RateLimiting;
+using Dayline.Domain.Entities;
+using Dayline.Domain.Services;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Dayline.Api;
 using Dayline.Api.Common;
 using Dayline.Api.Contracts;
@@ -12,6 +16,19 @@ builder.Services.AddDbContext<DaylineDbContext>(o =>
     o.UseSqlServer(builder.Configuration.GetConnectionString("Dayline")
         ?? "Server=(localdb)\\MSSQLLocalDB;Database=Dayline;Trusted_Connection=True;TrustServerCertificate=True"));
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddScoped<AccountService>();
+builder.Services.AddScoped<IPasswordHasher<AppUser>, PasswordHasher<AppUser>>();
+builder.Services.TryAddScoped<IExternalAuthProvider, UnconfiguredExternalAuthProvider>();
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = 429;
+    options.AddPolicy("credentials", http => RateLimitPartition.GetFixedWindowLimiter(
+        http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 30, Window = TimeSpan.FromMinutes(1) }));
+});
+builder.Services.AddSingleton(_ => PartitionedRateLimiter.Create<string, string>(name =>
+    RateLimitPartition.GetFixedWindowLimiter(name, _ =>
+        new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1) })));
 builder.Services.AddScoped<TaskService>();
 builder.Services.AddHostedService<RecurrenceWorker>();
 builder.Services.AddScoped<PersonalScheduleService>();
@@ -21,8 +38,47 @@ builder.Services.AddScoped<SharedScheduleService>();
 
 var app = builder.Build();
 
+if (args.Contains("--initialize-database"))
+{
+    using var scope = app.Services.CreateScope();
+    var db = scope.ServiceProvider.GetRequiredService<DaylineDbContext>();
+    await db.Database.MigrateAsync();
+    Console.WriteLine("Dayline 数据库迁移已完成。");
+    return;
+}
+
+app.UseRouting();
+app.UseRateLimiter();
 app.UseMiddleware<ActorContextMiddleware>();
 app.MapTasks();
+
+var accounts = app.MapGroup("/api/v1");
+accounts.AddEndpointFilter(async (ctx, next) =>
+{
+    ctx.HttpContext.Response.Headers.CacheControl = "no-store";
+    return await next(ctx);
+});
+accounts.MapPost("/accounts", (RegisterRequest req, AccountService svc, CancellationToken ct)
+    => svc.RegisterAsync(req, ct)).RequireRateLimiting("credentials");
+accounts.MapPost("/sessions/password", async (LoginRequest req, AccountService svc,
+    PartitionedRateLimiter<string> limiter, CancellationToken ct) =>
+{
+    using var lease = limiter.AttemptAcquire(AccountService.Normalize(req.LoginName) ?? "");
+    if (!lease.IsAcquired) return Results.StatusCode(429);
+    return await svc.LoginAsync(req, ct);
+}).RequireRateLimiting("credentials");
+accounts.MapPost("/sessions/external", (ExternalLoginRequest req, AccountService svc, CancellationToken ct)
+    => svc.LoginExternalAsync(req, ct)).RequireRateLimiting("credentials");
+accounts.MapGet("/me", (HttpContext http, AccountService svc, CancellationToken ct)
+    => svc.ProfileAsync(http, null, ct));
+accounts.MapPatch("/me", (HttpContext http, PatchProfileRequest req, AccountService svc, CancellationToken ct)
+    => svc.ProfileAsync(http, req, ct));
+accounts.MapGet("/sessions", async (HttpContext http, AccountService svc, CancellationToken ct)
+    => http.GetActor() is { } actor ? await svc.SessionsAsync(actor, ct) : ApiErrors.Unauthenticated());
+accounts.MapDelete("/sessions/current", async (HttpContext http, AccountService svc, CancellationToken ct)
+    => http.GetActor() is { } actor ? await svc.RevokeAsync(actor, null, ct) : ApiErrors.Unauthenticated());
+accounts.MapDelete("/sessions/{id:guid}", async (Guid id, HttpContext http, AccountService svc, CancellationToken ct)
+    => http.GetActor() is { } actor ? await svc.RevokeAsync(actor, id, ct) : ApiErrors.Unauthenticated());
 
 app.MapPersonalSchedules();
 

@@ -1,5 +1,13 @@
 namespace Dayline.Api.Contracts;
 
+// ---------- 账号 ----------
+public sealed record LoginRequest(string? LoginName, string? Password, string? DeviceName = null);
+public sealed record RegisterRequest(string? LoginName, string? Password, string? TimeZone = null, string? DeviceName = null);
+public sealed record ExternalLoginRequest(string? Provider, string? ExternalToken, string? TimeZone = null, string? DeviceName = null);
+public sealed record PatchProfileRequest(string? DisplayName = null, string? TimeZone = null);
+public sealed record UserProfileDto(Guid Id, string DisplayName, string? Email, string TimeZone, string? LoginName, long Version);
+public sealed record AuthSessionResponse(string SessionToken, DateTime ExpiresAt, UserProfileDto User);
+
 // ---------- 个人日程 ----------
 public sealed record CreatePersonalScheduleRequest(
     string? Title, DateTimeOffset? StartAt, DateTimeOffset? EndAt, string? Description, Guid? CategoryId);

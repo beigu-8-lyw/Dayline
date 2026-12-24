@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Dayline.Infrastructure;
 
 /// <summary>
-/// Dayline 日程模块的 EF Core 上下文（对应 SRS 表 13/14/15/17/18/20/21）。
+/// Dayline 账号、个人项目与日程的 EF Core 上下文。
 /// 表名与字段名按《Dayline-Database-Dictionary-v1.1》命名；
 /// 约束（CHECK、UQ、索引）在 OnModelCreating 中声明。
 /// </summary>
@@ -13,6 +13,9 @@ public partial class DaylineDbContext : DbContext
 {
     public DaylineDbContext(DbContextOptions<DaylineDbContext> options) : base(options) { }
 
+    public DbSet<AppUser> AppUsers => Set<AppUser>();
+    public DbSet<AuthIdentity> AuthIdentities => Set<AuthIdentity>();
+    public DbSet<UserSession> UserSessions => Set<UserSession>();
     public DbSet<PersonalSchedule> PersonalSchedules => Set<PersonalSchedule>();
     public DbSet<ScheduleCategory> ScheduleCategories => Set<ScheduleCategory>();
     public DbSet<ScheduleReminder> ScheduleReminders => Set<ScheduleReminder>();
@@ -24,6 +27,50 @@ public partial class DaylineDbContext : DbContext
 
     protected override void OnModelCreating(ModelBuilder b)
     {
+        b.Entity<AppUser>(e =>
+        {
+            e.ToTable("AppUser", t => t.HasCheckConstraint("CK_AppUser_Name", "LEN([DisplayName]) > 0"));
+            e.ToTable(t => t.HasCheckConstraint("CK_AppUser_Credentials",
+                "([LoginName] IS NULL AND [PasswordHash] IS NULL) OR ([LoginName] IS NOT NULL AND [PasswordHash] IS NOT NULL)"));
+            e.Property(x => x.LoginName).HasMaxLength(32).IsUnicode(false);
+            e.Property(x => x.PasswordHash).HasMaxLength(512);
+            e.HasIndex(x => x.LoginName).IsUnique().HasDatabaseName("UQ_AppUser_LoginName")
+                .HasFilter("[LoginName] IS NOT NULL");
+            e.Property(x => x.DisplayName).HasMaxLength(100);
+            e.Property(x => x.Email).HasMaxLength(320);
+            e.Property(x => x.TimeZone).HasMaxLength(100);
+            e.Property(x => x.CreatedAt).HasPrecision(3).HasDefaultValueSql("SYSUTCDATETIME()");
+        });
+
+        b.Entity<AuthIdentity>(e =>
+        {
+            e.ToTable("AuthIdentity");
+            e.HasKey(x => new { x.Issuer, x.Subject });
+            e.Property(x => x.Issuer).HasMaxLength(300).IsUnicode(false).UseCollation("Latin1_General_100_BIN2");
+            e.Property(x => x.Subject).HasMaxLength(200).UseCollation("Latin1_General_100_BIN2");
+            e.Property(x => x.BoundAt).HasPrecision(3).HasDefaultValueSql("SYSUTCDATETIME()");
+            e.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.NoAction);
+        });
+
+        b.Entity<UserSession>(e =>
+        {
+            e.ToTable("UserSession", t => t.HasCheckConstraint("CK_UserSession_Time",
+                "[ExpiresAt] > [CreatedAt] AND ([RevokedAt] IS NULL OR [RevokedAt] >= [CreatedAt])"));
+            e.Property(x => x.Id).HasDefaultValueSql("NEWID()");
+            e.Property(x => x.TokenHash).HasColumnType("binary(32)");
+            e.Property(x => x.DeviceName).HasMaxLength(100);
+            e.Property(x => x.CreatedAt).HasPrecision(3).HasDefaultValueSql("SYSUTCDATETIME()");
+            e.Property(x => x.ExpiresAt).HasPrecision(3);
+            e.Property(x => x.RevokedAt).HasPrecision(3);
+            e.HasIndex(x => x.TokenHash).IsUnique();
+            e.HasIndex(x => new { x.UserId, x.ExpiresAt });
+            e.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.NoAction);
+        });
+
+        b.Entity<AppUser>().Property(x => x.Id).HasDefaultValueSql("NEWID()");
+        if (Database.IsSqlServer())
+            b.Entity<AppUser>().Property(x => x.Version).HasConversion<byte[]>().IsRowVersion();
+
         ConfigureTasks(b);
         foreach (var type in b.Model.GetEntityTypes().Where(t => typeof(IVersioned).IsAssignableFrom(t.ClrType)))
             b.Entity(type.ClrType).Property(nameof(IVersioned.Version)).IsConcurrencyToken();
@@ -144,7 +191,10 @@ public partial class DaylineDbContext : DbContext
         foreach (var entry in ChangeTracker.Entries())
         {
             if (entry.State != EntityState.Modified) continue;
-            if (entry.Entity is IVersioned v)
+            // SQL Server 的 rowversion 由数据库生成，内存数据库仍需手动递增。
+            if (entry.Entity is IVersioned v &&
+                entry.Property(nameof(IVersioned.Version)).Metadata.ValueGenerated !=
+                    Microsoft.EntityFrameworkCore.Metadata.ValueGenerated.OnAddOrUpdate)
                 v.Version = (long)entry.Property(nameof(IVersioned.Version)).OriginalValue! + 1;
         }
     }

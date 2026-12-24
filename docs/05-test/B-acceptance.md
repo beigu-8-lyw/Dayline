@@ -21,7 +21,7 @@ dotnet run --project demo
 
 ## 联调约定
 
-- 所有路径以 `/api/v1` 开头。当前临时中间件读取 `X-Actor-Id` 和可选 `X-Actor-TimeZone`。A 接入真实会话后向控件传入已经配置身份、BaseAddress 的 HttpClient。禁止直接公开开发期接口。
+- 所有路径以 `/api/v1` 开头。向控件传入已配置 BaseAddress 和 `Authorization: Bearer <sessionToken>` 的 HttpClient。演示服务器为两名示例成员创建临时会话。
 - A 可调用 `TaskWorkspace.ConnectAsync(http, projectId, tagId)`，由 `Changed` 通知主窗口刷新进度、收件箱和相关视图。项目移动按目标项目确定领域。当前项目、分组是最小投影，领域导航、项目创建和账号生命周期由 A 补齐。
 - C 可调用 `SharedScheduleEditor.ConnectAsync(http, scheduleId)`，写入后监听 `Changed` 重新查询列表。其他设备刷新后读取最新状态。演示中手动刷新方便复现版本冲突。
 - C 的搜索、今天与日志簿按当前账号过滤 `db.Tasks`，默认排除逻辑删除。不得在普通查询绕过全局过滤器。联调 AT-UC14 时先搜到任务，再删除并重新查询，验证搜索、进度和日期视图均不再出现该任务。搜索、智能视图、真实邀请流程需待对应模块合入后联合验收。

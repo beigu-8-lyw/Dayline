@@ -1,4 +1,35 @@
-# Dayline 任务与日程模块
+# Dayline 账户、项目、任务与日程模块
+
+## 启动账户窗口
+
+Windows 需要 .NET 8 SDK 和 SQL Server，默认连接本机的 MSSQLLocalDB。其他实例通过环境变量 `ConnectionStrings__Dayline` 配置。初始化命令会为新库或已有 EF Core 迁移记录的主分支数据库应用待执行的迁移。升级前请备份。旧版 EnsureCreated 创建的库没有迁移历史，需先核对表结构并建立迁移基线，或使用新库迁入数据。[旧版账号脚本](../scripts/account.sql) 仅补充凭据字段，不能建立迁移基线。
+
+```powershell
+dotnet dev-certs https --trust
+dotnet run --project src/Dayline.Api -- --initialize-database
+dotnet run --project src/Dayline.Api -- --urls https://localhost:7043
+```
+
+在另一终端执行 `dotnet run --project src/Dayline.Client`。如需更改服务地址，设置客户端环境变量 `DAYLINE_API_URL` 为可信 HTTPS 地址。部署时仅开放 HTTPS。客户端仅在内存中保留令牌，关闭窗口后需重新登录。点击退出登录会立即撤销当前会话。
+
+## 本地账号接口
+
+路径前缀为 `/api/v1`。用户名为 3–32 位英文字母、数字或下划线，忽略大小写，密码为 8–128 位。注册时以用户名初始化显示名，默认时区为 Asia/Shanghai。
+
+| 请求 | 行为 |
+|---|---|
+| POST /accounts | 提交 loginName、password，可选 timeZone、deviceName。返回 201 和 sessionToken、expiresAt、user |
+| POST /sessions/password | 提交 loginName、password，可选 deviceName。成功响应同注册 |
+| POST /sessions/external | 预留第三方登录扩展入口（`IExternalAuthProvider` + `AuthIdentity`），默认未启用外部平台时返回 501 |
+| GET /me | 获取本人资料和 ETag |
+| PATCH /me | 用 If-Match 携带原 ETag，修改 displayName 或 timeZone，412 时重新加载 |
+| GET /sessions | 查看本人的有效设备会话 |
+| DELETE /sessions/{id} | 撤销本人的其他会话 |
+| DELETE /sessions/current | 退出当前会话 |
+
+本人资料、会话管理及日程请求均需 `Authorization: Bearer <sessionToken>`，不接受 X-Actor-Id。会话固定有效期 7 天。每分钟同一来源地址最多发起 30 次注册或登录，同一用户名最多登录 10 次。第三方登录已在服务端与客户端预留扩展接口（`IExternalAuthProvider`、`AuthIdentity` 与 `POST /sessions/external`）。
+
+## 任务与日程
 
 B 负责 UC10–UC17、UC19、UC29 和 UC36–UC38。任务接口位于 `Dayline.Api/TaskRoutes.cs`，日程维护沿用已有共享服务。参见 [验收与联调](../docs/05-test/B-acceptance.md)。
 
@@ -16,8 +47,8 @@ src/
     Enums/                 ReminderStatus、ScheduleScope、SharedScheduleStatus
     Services/              LocalDateRangeResolver、ScheduleAccessPolicy、
                            SharedScheduleTransitions、ScheduleRules、PayloadHash
-  Dayline.Infrastructure/  EF Core DbContext 与映射（表 13/17/18/20/21）
-  Dayline.Api/             ASP.NET Core 最小 API（C 的全部端点）
+  Dayline.Infrastructure/  EF Core DbContext 与映射与迁移
+  Dayline.Api/             ASP.NET Core 最小 API（账户、项目、任务与日程端点）
     Services/              PersonalScheduleService、ScheduleCategoryService、
                            ReminderService、SharedScheduleService
   Dayline.Notifications/   UC46 通知派发（不依赖 WPF，可单元测试）
@@ -26,7 +57,7 @@ src/
   Dayline.Client/          WPF / MVVM（日程卡片、编辑表单、API 客户端）
                            WindowsToastNotificationService、ReminderCenterControl、ScheduleDetailWindow
 tests/
-  Dayline.Tests/           xUnit：73 个测试，覆盖 AT-UC20~24、34~39、43~46
+  Dayline.Tests/           xUnit：覆盖账户、项目、任务、日程与通知
 ```
 
 ## 构建与测试
@@ -37,7 +68,7 @@ dotnet test tests/Dayline.Tests/Dayline.Tests.csproj
 ```
 
 - 需要 **.NET 8 SDK**。
-- 测试用 **EF Core InMemory** 数据库，不需要 SQL Server。
+- 默认测试使用 EF Core InMemory。设置 `DAYLINE_TEST_LOCALDB=1` 可启用 SQL Server LocalDB 集成测试。
 - `Dayline.Client` 与 `demo` 为 `net8.0-windows10.0.19041.0`（WPF + Windows Toast 所需），在 Linux 上不会被测试项目引用。
 
 ## 实现要点（对应设计规约 v1.1）
@@ -61,16 +92,10 @@ dotnet test tests/Dayline.Tests/Dayline.Tests.csproj
 - 不调用任何完成接口，日程保持原完成状态。
 - Demo「日程提醒」页签可手动触发；`--smoke` 使用 `InAppOnlyPresenter`，不会在 CI 弹 Toast。
 
-## 开发期认证说明
-
-身份与会话属 A 的账号构件。本模块的接口目前以请求头 `X-Actor-Id`（GUID）与 `X-Actor-TimeZone`（IANA）提供 `ActorContext`，
-接入真实会话中间件后由同一 `ActorContext` 结构填充。**生产环境必须移除该开发期头并改为 Bearer 会话。**
-
 ## 尚未完成（依赖其他成员或后续迭代）
 
-- A 的账号/会话/成员管理构件（`Membership` 目前仅为只读投影）
-- C 的智能视图、日期解析与搜索需要接入任务及日程查询
-- SQL Server 初始迁移已提供，其他模块合并后需增量迁移
+- 成员管理构件（`Membership` 目前仅为只读投影）
+- 智能视图、日期解析与搜索需要接入任务及日程查询
 - B 已提供任务和共享维护控件及独立演示，正式主窗口和个人日程 XAML 尚待集成
 
 ## 个人项目管理（UC03–UC09，#123）

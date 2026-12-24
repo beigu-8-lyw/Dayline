@@ -14,6 +14,7 @@ namespace Dayline.Demo;
 public sealed class DemoHost : IAsyncDisposable
 {
     private readonly WebApplication app;
+    private readonly Dictionary<Guid, string> tokens = new();
     public Guid Owner { get; } = Guid.NewGuid();
     public Guid Partner { get; } = Guid.NewGuid();
     public Guid Schedule { get; } = Guid.NewGuid();
@@ -46,6 +47,17 @@ public sealed class DemoHost : IAsyncDisposable
         var db = scope.ServiceProvider.GetRequiredService<DaylineDbContext>();
         var shared = Guid.NewGuid();
         var now = DateTime.UtcNow;
+        foreach (var id in new[] { Owner, Partner })
+        {
+            var token = Microsoft.AspNetCore.WebUtilities.WebEncoders.Base64UrlEncode(
+                System.Security.Cryptography.RandomNumberGenerator.GetBytes(32));
+            tokens.Add(id, token);
+            db.UserSessions.Add(new UserSession
+            {
+                User = new AppUser { Id = id, DisplayName = id == Owner ? "参与者" : "发布者", TimeZone = "Asia/Shanghai" },
+                TokenHash = ActorContextMiddleware.HashToken(token), CreatedAt = now, ExpiresAt = now.AddDays(1)
+            });
+        }
         db.AddRange(
             new PersonalProject { Id = Project, OwnerId = Owner, Title = "软件工程" },
             new PersonalProject { Id = Guid.NewGuid(), OwnerId = Owner, Title = "读书计划" },
@@ -82,7 +94,7 @@ public sealed class DemoHost : IAsyncDisposable
     public HttpClient Client(Guid actor)
     {
         var http = new HttpClient { BaseAddress = new Uri(app.Urls.Single()) };
-        http.DefaultRequestHeaders.Add("X-Actor-Id", actor.ToString());
+        http.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", tokens[actor]);
         return http;
     }
 

@@ -22,6 +22,63 @@ namespace Dayline.Infrastructure.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("Dayline.Domain.Entities.AppUser", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasDefaultValueSql("NEWID()");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(3)
+                        .HasColumnType("datetime2(3)")
+                        .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                    b.Property<string>("DisplayName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Email")
+                        .HasMaxLength(320)
+                        .HasColumnType("nvarchar(320)");
+
+                    b.Property<string>("LoginName")
+                        .HasMaxLength(32)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(32)");
+
+                    b.Property<string>("PasswordHash")
+                        .HasMaxLength(512)
+                        .HasColumnType("nvarchar(512)");
+
+                    b.Property<string>("TimeZone")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<byte[]>("Version")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("LoginName")
+                        .IsUnique()
+                        .HasDatabaseName("UQ_AppUser_LoginName")
+                        .HasFilter("[LoginName] IS NOT NULL");
+
+                    b.ToTable("AppUser", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_AppUser_Credentials", "([LoginName] IS NULL AND [PasswordHash] IS NULL) OR ([LoginName] IS NOT NULL AND [PasswordHash] IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_AppUser_Name", "LEN([DisplayName]) > 0");
+                        });
+                });
+
             modelBuilder.Entity("Dayline.Domain.Entities.Area", b =>
                 {
                     b.Property<Guid>("Id")
@@ -46,6 +103,35 @@ namespace Dayline.Infrastructure.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("Area", (string)null);
+                });
+
+            modelBuilder.Entity("Dayline.Domain.Entities.AuthIdentity", b =>
+                {
+                    b.Property<string>("Issuer")
+                        .HasMaxLength(300)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(300)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<string>("Subject")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<DateTime>("BoundAt")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(3)
+                        .HasColumnType("datetime2(3)")
+                        .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Issuer", "Subject");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("AuthIdentity", (string)null);
                 });
 
             modelBuilder.Entity("Dayline.Domain.Entities.ChecklistItem", b =>
@@ -140,7 +226,10 @@ namespace Dayline.Infrastructure.Migrations
 
                     b.HasIndex("OwnerId", "AreaId");
 
-                    b.ToTable("PersonalProject", (string)null);
+                    b.ToTable("PersonalProject", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_PersonalProject_Status", "([Status] = 'ACTIVE' AND [ClosedAt] IS NULL) OR ([Status] IN ('COMPLETED', 'ARCHIVED') AND [ClosedAt] IS NOT NULL)");
+                        });
                 });
 
             modelBuilder.Entity("Dayline.Domain.Entities.PersonalSchedule", b =>
@@ -624,6 +713,62 @@ namespace Dayline.Infrastructure.Migrations
                     b.ToTable("TaskTag", (string)null);
                 });
 
+            modelBuilder.Entity("Dayline.Domain.Entities.UserSession", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasDefaultValueSql("NEWID()");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(3)
+                        .HasColumnType("datetime2(3)")
+                        .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                    b.Property<string>("DeviceName")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasPrecision(3)
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<DateTime?>("RevokedAt")
+                        .HasPrecision(3)
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<byte[]>("TokenHash")
+                        .IsRequired()
+                        .HasColumnType("binary(32)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique();
+
+                    b.HasIndex("UserId", "ExpiresAt");
+
+                    b.ToTable("UserSession", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_UserSession_Time", "[ExpiresAt] > [CreatedAt] AND ([RevokedAt] IS NULL OR [RevokedAt] >= [CreatedAt])");
+                        });
+                });
+
+            modelBuilder.Entity("Dayline.Domain.Entities.AuthIdentity", b =>
+                {
+                    b.HasOne("Dayline.Domain.Entities.AppUser", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("Dayline.Domain.Entities.ChecklistItem", b =>
                 {
                     b.HasOne("Dayline.Domain.Entities.TaskItem", null)
@@ -750,6 +895,17 @@ namespace Dayline.Infrastructure.Migrations
                         .HasPrincipalKey("OwnerId", "Id")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Dayline.Domain.Entities.UserSession", b =>
+                {
+                    b.HasOne("Dayline.Domain.Entities.AppUser", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("Dayline.Domain.Entities.TaskItem", b =>

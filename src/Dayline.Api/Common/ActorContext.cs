@@ -1,13 +1,14 @@
+using System.Net.Http.Headers;
+using System.Security.Cryptography;
+using System.Text;
+using Dayline.Infrastructure;
+using Microsoft.EntityFrameworkCore;
+
 namespace Dayline.Api.Common;
 
-/// <summary>
-/// 当前请求的调用者上下文（设计 §1.2 ActorContext）。
-/// 本模块（C）只实现日程相关接口；身份与会话属 A 的账号构件，
-/// 此处先以开发用请求头 X-Actor-Id / X-Actor-TimeZone 代替会话中间件，
-/// 接入真实会话后由认证中间件填充同一结构。
-/// </summary>
 public sealed class ActorContext
 {
+    public Guid SessionId { get; init; }
     public Guid UserId { get; init; }
     public string TimeZone { get; init; } = "Asia/Shanghai";
     public bool IsAuthenticated { get; init; }
@@ -28,18 +29,23 @@ public sealed class ActorContextMiddleware
     private readonly RequestDelegate _next;
     public ActorContextMiddleware(RequestDelegate next) => _next = next;
 
-    public async Task InvokeAsync(HttpContext http)
+    public static byte[] HashToken(string token) => SHA256.HashData(Encoding.UTF8.GetBytes(token));
+
+    public async Task InvokeAsync(HttpContext http, DaylineDbContext db, TimeProvider clock)
     {
-        var id = http.Request.Headers["X-Actor-Id"].FirstOrDefault();
-        var tz = http.Request.Headers["X-Actor-TimeZone"].FirstOrDefault();
-        if (Guid.TryParse(id, out var userId))
+        if (AuthenticationHeaderValue.TryParse(http.Request.Headers.Authorization, out var header)
+            && header.Scheme.Equals("Bearer", StringComparison.OrdinalIgnoreCase)
+            && header.Parameter is { Length: 43 } token)
         {
-            http.SetActor(new ActorContext
-            {
-                UserId = userId,
-                IsAuthenticated = true,
-                TimeZone = string.IsNullOrWhiteSpace(tz) ? "Asia/Shanghai" : tz!
-            });
+            var hash = HashToken(token);
+            var now = clock.GetUtcNow().UtcDateTime;
+            var actor = await db.UserSessions.AsNoTracking()
+                .Where(s => s.TokenHash == hash && s.RevokedAt == null && s.ExpiresAt > now)
+                .Select(s => new ActorContext
+                {
+                    SessionId = s.Id, UserId = s.UserId, IsAuthenticated = true, TimeZone = s.User.TimeZone
+                }).SingleOrDefaultAsync(http.RequestAborted);
+            if (actor != null) http.SetActor(actor);
         }
         await _next(http);
     }
