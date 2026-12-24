@@ -160,6 +160,53 @@ namespace Dayline.Infrastructure.Migrations
                     b.ToTable("ChecklistItem", (string)null);
                 });
 
+            modelBuilder.Entity("Dayline.Domain.Entities.Invitation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("InviteeId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("InviterId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("InviteeId", "Status");
+
+                    b.HasIndex("ProjectId", "InviteeId")
+                        .IsUnique()
+                        .HasDatabaseName("UQ_Invitation_Pending")
+                        .HasFilter("[Status] = 'PENDING'");
+
+                    b.HasIndex("ProjectId", "InviterId");
+
+                    b.ToTable("Invitation", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Invitation_Expiry", "[ExpiresAt] > [CreatedAt]");
+                        });
+                });
+
             modelBuilder.Entity("Dayline.Domain.Entities.Membership", b =>
                 {
                     b.Property<Guid>("ProjectId")
@@ -184,6 +231,11 @@ namespace Dayline.Infrastructure.Migrations
                         .HasColumnType("bigint");
 
                     b.HasKey("ProjectId", "UserId");
+
+                    b.HasIndex("ProjectId")
+                        .IsUnique()
+                        .HasDatabaseName("UQ_Membership_Initiator")
+                        .HasFilter("[Role] = 'INITIATOR'");
 
                     b.HasIndex("UserId", "Active", "ProjectId");
 
@@ -404,7 +456,7 @@ namespace Dayline.Infrastructure.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("nvarchar(64)");
 
-                    b.Property<Guid>("ScheduleId")
+                    b.Property<Guid>("ResourceId")
                         .HasColumnType("uniqueidentifier");
 
                     b.HasKey("UserId", "Operation", "RequestKey");
@@ -775,6 +827,27 @@ namespace Dayline.Infrastructure.Migrations
                         .WithMany("Checklist")
                         .HasForeignKey("TaskId")
                         .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Dayline.Domain.Entities.Invitation", b =>
+                {
+                    b.HasOne("Dayline.Domain.Entities.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("InviteeId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("Dayline.Domain.Entities.SharedProject", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Dayline.Domain.Entities.Membership", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId", "InviterId")
+                        .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
                 });
 

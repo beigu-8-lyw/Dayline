@@ -30,6 +30,7 @@ public sealed class DemoHost : IAsyncDisposable
         builder.Services.AddSingleton(TimeProvider.System);
         builder.Services.AddScoped<TaskService>();
         builder.Services.AddScoped<SharedScheduleService>();
+        builder.Services.AddScoped<SharedProjectService>();
         builder.Services.AddScoped<PersonalScheduleService>();
         builder.Services.AddScoped<ScheduleCategoryService>();
         builder.Services.AddScoped<ReminderService>();
@@ -38,6 +39,7 @@ public sealed class DemoHost : IAsyncDisposable
         app.UseMiddleware<ActorContextMiddleware>();
         app.MapTasks();
         app.MapSharedSchedules();
+        app.MapSharedProjects();
         app.MapPersonalSchedules();
     }
 
