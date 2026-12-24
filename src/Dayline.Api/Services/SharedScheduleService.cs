@@ -94,7 +94,7 @@ public sealed class SharedScheduleService
             if (receipt is not null)
             {
                 if (receipt.PayloadHash != hash) return ApiErrors.Conflict("相同 Idempotency-Key 的请求内容不一致。", "IDEMPOTENCY_MISMATCH");
-                var existing = await _db.SharedSchedules.FirstOrDefaultAsync(s => s.Id == receipt.ScheduleId, ct);
+                var existing = await _db.SharedSchedules.FirstOrDefaultAsync(s => s.Id == receipt.ResourceId, ct);
                 if (existing is not null)
                 {
                     var recs = await RecipientsAsync(existing.Id, ct);
@@ -130,7 +130,7 @@ public sealed class SharedScheduleService
             _db.RequestReceipts.Add(new RequestReceipt
             {
                 UserId = actor.UserId, Operation = "SharedSchedule.Create", RequestKey = idempotencyKey!,
-                PayloadHash = hash, ScheduleId = s.Id, CreatedAt = now
+                PayloadHash = hash, ResourceId = s.Id, CreatedAt = now
             });
         await _db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);

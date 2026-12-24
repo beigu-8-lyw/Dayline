@@ -23,6 +23,7 @@ public partial class DaylineDbContext : DbContext
     public DbSet<ScheduleRecipient> ScheduleRecipients => Set<ScheduleRecipient>();
     public DbSet<Membership> Memberships => Set<Membership>();
     public DbSet<SharedProject> SharedProjects => Set<SharedProject>();
+    public DbSet<Invitation> Invitations => Set<Invitation>();
     public DbSet<RequestReceipt> RequestReceipts => Set<RequestReceipt>();
 
     protected override void OnModelCreating(ModelBuilder b)
@@ -133,7 +134,29 @@ public partial class DaylineDbContext : DbContext
             e.Property(x => x.Role).HasMaxLength(12).IsRequired();
             e.Property(x => x.Version);
             e.HasIndex(x => new { x.UserId, x.Active, x.ProjectId });
+            // 每个共享项目至多且恰有一名发起者（设计 §8.3）：按 role='INITIATOR' 过滤的唯一索引
+            e.HasIndex(x => x.ProjectId).IsUnique().HasDatabaseName("UQ_Membership_Initiator")
+                .HasFilter("[Role] = 'INITIATOR'");
             e.HasOne<SharedProject>().WithMany().HasForeignKey(x => x.ProjectId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // ---------- Invitation (16) ----------
+        b.Entity<Invitation>(e =>
+        {
+            e.ToTable("Invitation");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(10).IsRequired();
+            e.Property(x => x.Version);
+            // 同一 (projectId, inviteeId) 仅允许一条 PENDING 邀请
+            e.HasIndex(x => new { x.ProjectId, x.InviteeId }).IsUnique()
+                .HasDatabaseName("UQ_Invitation_Pending").HasFilter("[Status] = 'PENDING'");
+            e.HasIndex(x => new { x.InviteeId, x.Status });
+            e.HasOne<SharedProject>().WithMany().HasForeignKey(x => x.ProjectId).OnDelete(DeleteBehavior.Cascade);
+            // 邀请者须为本项目成员：复合外键 (projectId, inviterId) → Membership(projectId, userId)
+            e.HasOne<Membership>().WithMany().HasForeignKey(x => new { x.ProjectId, x.InviterId })
+                .HasPrincipalKey(m => new { m.ProjectId, m.UserId }).OnDelete(DeleteBehavior.NoAction);
+            e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.InviteeId).OnDelete(DeleteBehavior.NoAction);
+            e.ToTable(t => t.HasCheckConstraint("CK_Invitation_Expiry", "[ExpiresAt] > [CreatedAt]"));
         });
 
         // ---------- SharedSchedule (17) ----------

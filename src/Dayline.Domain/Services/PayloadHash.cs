@@ -29,4 +29,11 @@ public static class PayloadHash
         var bytes = SHA256.HashData(Encoding.UTF8.GetBytes(canonical));
         return Convert.ToHexString(bytes).ToLowerInvariant();
     }
+
+    /// <summary>共享项目创建的规范化摘要（设计 §8.3）：覆盖 trim(title)。</summary>
+    public static string ComputeProject(string title)
+    {
+        var bytes = SHA256.HashData(Encoding.UTF8.GetBytes(title.Trim()));
+        return Convert.ToHexString(bytes).ToLowerInvariant();
+    }
 }

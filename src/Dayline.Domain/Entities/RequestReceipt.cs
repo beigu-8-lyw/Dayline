@@ -11,6 +11,7 @@ public class RequestReceipt
     public string RequestKey { get; set; } = string.Empty;
     /// <summary>规范化请求参数的 SHA-256 摘要（十六进制）。</summary>
     public string PayloadHash { get; set; } = string.Empty;
-    public Guid ScheduleId { get; set; }
+    /// <summary>成功创建的资源标识（目标表由 Operation 决定，如 SharedSchedule / SharedProject）。</summary>
+    public Guid ResourceId { get; set; }
     public DateTime CreatedAt { get; set; }
 }
