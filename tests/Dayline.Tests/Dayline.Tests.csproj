@@ -10,6 +10,8 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Compile Include="../../demo/DemoHost.cs" Link="DemoHost.cs" />
+    <Compile Include="../../src/Dayline.Client/TaskApi.cs" Link="TaskApi.cs" />
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
 
@@ -25,6 +27,7 @@
     <ProjectReference Include="..\..\src\Dayline.Domain\Dayline.Domain.csproj" />
     <ProjectReference Include="..\..\src\Dayline.Infrastructure\Dayline.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\Dayline.Api\Dayline.Api.csproj" />
+    <ProjectReference Include="..\..\src\Dayline.Notifications\Dayline.Notifications.csproj" />
   </ItemGroup>
 
 </Project>

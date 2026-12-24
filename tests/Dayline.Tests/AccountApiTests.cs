@@ -52,6 +52,23 @@ public class AccountApiTests : IDisposable
     }
 
     [Fact]
+    public async Task Projects_UseSessionOwnerAndRejectRevokedSessions()
+    {
+        _http.DefaultRequestHeaders.Add("X-Actor-Id", Guid.NewGuid().ToString());
+        Assert.Equal(HttpStatusCode.Unauthorized, (await _http.GetAsync(Api + "projects")).StatusCode);
+        await SignIn("alice");
+        var created = await _http.PostAsJsonAsync(Api + "projects", new { title = "课程设计" });
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var project = await created.Content.ReadFromJsonAsync<JsonElement>();
+        var path = Api + "projects/" + project.GetProperty("id").GetGuid();
+        Assert.Equal(HttpStatusCode.OK, (await _http.GetAsync(path)).StatusCode);
+        (await _http.DeleteAsync(Api + "sessions/current")).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await _http.GetAsync(path)).StatusCode);
+        await SignIn("bob");
+        Assert.Equal(HttpStatusCode.NotFound, (await _http.GetAsync(path)).StatusCode);
+    }
+
+    [Fact]
     public async Task Registration_ValidatesAndNormalizes_StoresOnlyHashes()
     {
         foreach (var invalid in new[] { new RegisterRequest("a!", Password), new("alice", "short"),

@@ -1,0 +1,13 @@
+<Window x:Class="Dayline.Client.ScheduleDetailWindow"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Title="日程详情" Width="420" Height="260" WindowStartupLocation="CenterScreen"
+ FontFamily="Microsoft YaHei UI" FontSize="14">
+ <StackPanel Margin="18">
+  <TextBlock Name="TitleText" FontWeight="Bold" FontSize="20" TextWrapping="Wrap"/>
+  <TextBlock Name="TimeText" Margin="0,10,0,0" Foreground="#30529A"/>
+  <TextBlock Name="StatusText" Margin="0,6,0,0"/>
+  <TextBlock Name="DescriptionText" Margin="0,8,0,0" TextWrapping="Wrap"/>
+  <TextBlock Name="Notice" Margin="0,8,0,0" Foreground="#A43434" TextWrapping="Wrap"/>
+ </StackPanel>
+</Window>

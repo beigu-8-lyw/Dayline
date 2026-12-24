@@ -1,6 +1,6 @@
 # 个人日程管理子系统 CRC 卡
 
-UC20–UC24、UC43–UC45 · [图源](class-04-schedule.puml) · [PNG](class-04-schedule.png)
+UC20–UC24、UC43–UC46 · [图源](class-04-schedule.puml) · [PNG](class-04-schedule.png)
 
 ## 实体与协作职责
 
@@ -28,7 +28,7 @@ UC20–UC24、UC43–UC45 · [图源](class-04-schedule.puml) · [PNG](class-04-
 | 职责 | 协作者 |
 |---|---|
 | UC44 校验提醒时间与日程状态，按日程、时刻和渠道去重，允许取消 | PersonalSchedule |
-| UC45 校验本人会话，领取时原子更新状态，过期取消，失败留痕 | UserSession、PersonalSchedule |
+| UC45–UC46 校验本人会话，领取时原子更新状态，客户端针对新领取提醒调用 Windows 系统通知弹窗展示日程标题与开始时间并支持点击定位，过期取消，失败留痕 | UserSession、PersonalSchedule |
 
 ## 业务规则追溯
 

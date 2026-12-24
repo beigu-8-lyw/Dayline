@@ -53,7 +53,7 @@ public sealed class SharedScheduleService
         var isMember = await IsActiveMemberAsync(s.ProjectId, actor.UserId, ct);
         var recipients = await RecipientsAsync(s.Id, ct);
         if (!ScheduleAccessPolicy.VisibleTo(s, actor.UserId, isMember, recipients)) return ApiErrors.NotFound();
-        return Results.Json(ToDto(s, recipients.ToArray()));
+        return Detail(s, recipients);
     }
 
     /// <summary>
@@ -100,7 +100,7 @@ public sealed class SharedScheduleService
                     var recs = await RecipientsAsync(existing.Id, ct);
                     var stillMember = await IsActiveMemberAsync(existing.ProjectId, actor.UserId, ct);
                     if (!ScheduleAccessPolicy.VisibleTo(existing, actor.UserId, stillMember, recs)) return ApiErrors.NotFound();
-                    return Results.Json(ToDto(existing, recs.ToArray()), statusCode: 201);
+                    return Detail(existing, recs, 201);
                 }
             }
         }
@@ -135,7 +135,7 @@ public sealed class SharedScheduleService
         await _db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
 
-        return Results.Json(ToDto(s, recipientIds.ToArray()), statusCode: 201);
+        return Detail(s, recipientIds, 201);
     }
 
     /// <summary>修改：VisibleTo 实时校验；仅 PUBLISHED 可改；If-Match 版本校验；scope/publisher 不变。</summary>
@@ -152,13 +152,15 @@ public sealed class SharedScheduleService
 
         var title = req.Title is null ? s.Title : req.Title.Trim();
         if (title.Length == 0) return ApiErrors.Validation("标题不能为空。", "title");
+        if (title.Length > 200) return ApiErrors.Validation("标题不能超过 200 字符。", "title");
         var start = req.StartAt?.UtcDateTime ?? s.StartAt;
         var end = req.EndAt?.UtcDateTime ?? s.EndAt;
         if (!ScheduleRules.IsValidRange(start, end)) return ApiErrors.Validation("结束时间必须晚于开始时间。", "endAt");
 
         s.Title = title; s.StartAt = start; s.EndAt = end; s.UpdatedAt = NowUtc; s.Version++;
-        await _db.SaveChangesAsync(ct);
-        return Results.Json(ToDto(s, recipients.ToArray()));
+        try { await _db.SaveChangesAsync(ct); }
+        catch (DbUpdateConcurrencyException) { return ApiErrors.PreconditionFailed(); }
+        return Detail(s, recipients);
     }
 
     public async Task<IResult> CompleteAsync(ActorContext actor, Guid id, string? ifMatch, CancellationToken ct)
@@ -176,8 +178,7 @@ public sealed class SharedScheduleService
         if (!ScheduleAccessPolicy.VisibleTo(s, actor.UserId, isMember, recipients)) return ApiErrors.NotFound();
 
         var target = complete ? SharedScheduleStatus.COMPLETED : SharedScheduleStatus.CANCELLED;
-        if (s.Status == target) return Results.Json(ToDto(s, recipients.ToArray())); // 目标已达：幂等返回原时间
-        if (!complete && s.Status == SharedScheduleStatus.CANCELLED) return Results.Json(ToDto(s, recipients.ToArray()));
+        if (s.Status == target) return Detail(s, recipients);
         if (complete && s.Status == SharedScheduleStatus.CANCELLED) return ApiErrors.Conflict("已取消的日程不能完成。");
         if (!ETags.Matches(ifMatch, s.Version)) return ApiErrors.PreconditionFailed();
 
@@ -185,9 +186,22 @@ public sealed class SharedScheduleService
         bool ok = complete ? SharedScheduleTransitions.TryComplete(s, now, out var err) : SharedScheduleTransitions.TryCancel(s, now, out err);
         if (!ok) return ApiErrors.Conflict(err ?? "状态冲突。");
         s.Version++;
-        await _db.SaveChangesAsync(ct);
-        return Results.Json(ToDto(s, recipients.ToArray()));
+        try { await _db.SaveChangesAsync(ct); }
+        catch (DbUpdateConcurrencyException)
+        {
+            _db.Entry(s).State = EntityState.Detached;
+            var current = await _db.SharedSchedules.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id, ct);
+            if (current == null || !ScheduleAccessPolicy.VisibleTo(current, actor.UserId,
+                await IsActiveMemberAsync(current.ProjectId, actor.UserId, ct), recipients)) return ApiErrors.NotFound();
+            if (current.Status == target) return Detail(current, recipients);
+            return current.Status == SharedScheduleStatus.CANCELLED
+                ? ApiErrors.Conflict("已取消的日程不能完成。") : ApiErrors.PreconditionFailed();
+        }
+        return Detail(s, recipients);
     }
+
+    private static IResult Detail(SharedSchedule s, IEnumerable<Guid> recipients, int status = 200) =>
+        new ETagResult(Results.Json(ToDto(s, recipients.ToArray()), statusCode: status), ETags.Format(s.Version));
 
     internal static SharedScheduleDto ToDto(SharedSchedule s, IReadOnlyList<Guid>? recipientIds = null) => new(
         s.Id, s.ProjectId, s.PublisherId, s.Title, s.StartAt, s.EndAt, s.Scope.ToString(), s.Status.ToString(),

@@ -9,17 +9,13 @@ namespace Dayline.Infrastructure;
 /// 表名与字段名按《Dayline-Database-Dictionary-v1.1》命名；
 /// 约束（CHECK、UQ、索引）在 OnModelCreating 中声明。
 /// </summary>
-public class DaylineDbContext : DbContext
+public partial class DaylineDbContext : DbContext
 {
     public DaylineDbContext(DbContextOptions<DaylineDbContext> options) : base(options) { }
 
     public DbSet<AppUser> AppUsers => Set<AppUser>();
     public DbSet<AuthIdentity> AuthIdentities => Set<AuthIdentity>();
     public DbSet<UserSession> UserSessions => Set<UserSession>();
-    public DbSet<Area> Areas => Set<Area>();
-    public DbSet<PersonalProject> PersonalProjects => Set<PersonalProject>();
-    public DbSet<ProjectHeading> ProjectHeadings => Set<ProjectHeading>();
-
     public DbSet<PersonalSchedule> PersonalSchedules => Set<PersonalSchedule>();
     public DbSet<ScheduleCategory> ScheduleCategories => Set<ScheduleCategory>();
     public DbSet<ScheduleReminder> ScheduleReminders => Set<ScheduleReminder>();
@@ -71,59 +67,13 @@ public class DaylineDbContext : DbContext
             e.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.NoAction);
         });
 
-        b.Entity<Area>(e =>
-        {
-            e.ToTable("Area", t => t.HasCheckConstraint("CK_Area_Fields", "[SortOrder] >= 0 AND LEN([Name]) > 0"));
-            e.Property(x => x.Name).HasMaxLength(100);
-            e.Property(x => x.SortOrder).HasDefaultValue(0);
-            e.HasIndex(x => new { x.OwnerId, x.SortOrder, x.Id });
-            e.HasOne(x => x.Owner).WithMany().HasForeignKey(x => x.OwnerId).OnDelete(DeleteBehavior.NoAction);
-        });
+        b.Entity<AppUser>().Property(x => x.Id).HasDefaultValueSql("NEWID()");
+        if (Database.IsSqlServer())
+            b.Entity<AppUser>().Property(x => x.Version).HasConversion<byte[]>().IsRowVersion();
 
-        b.Entity<PersonalProject>(e =>
-        {
-            e.ToTable("PersonalProject", t =>
-            {
-                t.HasCheckConstraint("CK_PersonalProject_Title", "LEN([Title]) > 0");
-                t.HasCheckConstraint("CK_PersonalProject_Status", """
-                    ([Status] = 'ACTIVE' AND [CompletedAt] IS NULL AND [ArchivedAt] IS NULL)
-                    OR ([Status] = 'COMPLETED' AND [CompletedAt] IS NOT NULL AND [ArchivedAt] IS NULL)
-                    OR ([Status] = 'ARCHIVED' AND [ArchivedAt] IS NOT NULL)
-                    """);
-            });
-            e.Property(x => x.Title).HasMaxLength(200);
-            e.Property(x => x.Description).HasMaxLength(2000);
-            e.Property(x => x.Status).HasConversion<string>().IsUnicode(false).HasMaxLength(12)
-                .HasDefaultValue(PersonalProjectStatus.ACTIVE);
-            e.Property(x => x.CreatedAt).HasPrecision(3).HasDefaultValueSql("SYSUTCDATETIME()");
-            e.Property(x => x.CompletedAt).HasPrecision(3);
-            e.Property(x => x.ArchivedAt).HasPrecision(3);
-            e.HasAlternateKey(x => new { x.OwnerId, x.Id });
-            e.HasIndex(x => new { x.OwnerId, x.Status, x.AreaId });
-            e.HasOne(x => x.Owner).WithMany().HasForeignKey(x => x.OwnerId).OnDelete(DeleteBehavior.NoAction);
-            e.HasOne(x => x.Area).WithMany().HasForeignKey(x => new { x.OwnerId, x.AreaId })
-                .HasPrincipalKey(x => new { x.OwnerId, x.Id }).OnDelete(DeleteBehavior.NoAction);
-        });
-
-        b.Entity<ProjectHeading>(e =>
-        {
-            e.ToTable("ProjectHeading", t => t.HasCheckConstraint("CK_ProjectHeading_Fields",
-                "[SortOrder] >= 0 AND LEN([Title]) > 0"));
-            e.Property(x => x.Title).HasMaxLength(200);
-            e.Property(x => x.SortOrder).HasDefaultValue(0);
-            e.Property(x => x.IsArchived).HasDefaultValue(false);
-            e.HasAlternateKey(x => new { x.ProjectId, x.Id });
-            e.HasIndex(x => new { x.ProjectId, x.IsArchived, x.SortOrder });
-            e.HasOne(x => x.Project).WithMany().HasForeignKey(x => x.ProjectId).OnDelete(DeleteBehavior.NoAction);
-        });
-
-        foreach (var type in new[] { typeof(AppUser), typeof(Area), typeof(PersonalProject), typeof(ProjectHeading) })
-        {
-            b.Entity(type).Property<Guid>("Id").HasDefaultValueSql("NEWID()");
-            var version = b.Entity(type).Property<long>(nameof(IVersioned.Version)).IsConcurrencyToken();
-            if (Database.IsSqlServer()) version.HasConversion<byte[]>().IsRowVersion();
-        }
-
+        ConfigureTasks(b);
+        foreach (var type in b.Model.GetEntityTypes().Where(t => typeof(IVersioned).IsAssignableFrom(t.ClrType)))
+            b.Entity(type.ClrType).Property(nameof(IVersioned.Version)).IsConcurrencyToken();
         // ---------- PersonalSchedule (13) ----------
         b.Entity<PersonalSchedule>(e =>
         {
@@ -245,7 +195,7 @@ public class DaylineDbContext : DbContext
             if (entry.Entity is IVersioned v &&
                 entry.Property(nameof(IVersioned.Version)).Metadata.ValueGenerated !=
                     Microsoft.EntityFrameworkCore.Metadata.ValueGenerated.OnAddOrUpdate)
-                v.Version++;
+                v.Version = (long)entry.Property(nameof(IVersioned.Version)).OriginalValue! + 1;
         }
     }
 }

@@ -25,6 +25,28 @@ public class SharedScheduleServiceTests
         => new("定向日程", T0.AddHours(1), T0.AddHours(2), "TARGETED_MEMBERS", ids);
 
     [Fact]
+    public async Task MultipleMembersShareVersionAndCompletionTime()
+    {
+        var (svc, t) = New();
+        using var fixture = t;
+        var a = Actor(TestDb.UserA);
+        var b = Actor(TestDb.UserB);
+        t.SeedSharedProject(a.UserId, b.UserId);
+        var created = await ResultProbe.ExecuteAsync(await svc.PublishAsync(a, t.ProjectId, AllMembers(), null, default));
+        var id = created.Json.GetProperty("id").GetGuid();
+        Assert.Equal("\"1\"", created.ETag);
+        var edited = await ResultProbe.ExecuteAsync(await svc.PatchAsync(b, id, new() { Title = "调整" }, created.ETag, default));
+        Assert.Equal("\"2\"", edited.ETag);
+        var done = await ResultProbe.ExecuteAsync(await svc.CompleteAsync(a, id, edited.ETag, default));
+        var replay = await ResultProbe.ExecuteAsync(await svc.CompleteAsync(b, id, edited.ETag, default));
+        Assert.Equal("\"3\"", done.ETag);
+        Assert.Equal(done.Body, replay.Body);
+        var cancelled = await ResultProbe.ExecuteAsync(await svc.CancelAsync(b, id, done.ETag, default));
+        Assert.Equal("\"4\"", cancelled.ETag);
+        Assert.Equal(409, (await ResultProbe.ExecuteAsync(await svc.CompleteAsync(a, id, done.ETag, default))).Status);
+    }
+
+    [Fact]
     public async Task 发起者与参与者各发一条_全体成员都能看到两条()
     {
         var (svc, t) = New();

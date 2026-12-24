@@ -1,0 +1,93 @@
+<UserControl x:Class="Dayline.Client.TaskWorkspace"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ MinWidth="720" MinHeight="470" Background="#F5F7FA" FontFamily="Microsoft YaHei UI" FontSize="14">
+ <UserControl.Resources>
+  <Style TargetType="Button">
+   <Setter Property="Padding" Value="10,5"/><Setter Property="Margin" Value="3"/>
+   <Setter Property="Background" Value="#EBF1FF"/><Setter Property="Foreground" Value="#204486"/>
+   <Setter Property="BorderThickness" Value="0"/><EventSetter Event="Click" Handler="ActionClick"/>
+  </Style>
+  <Style TargetType="TextBox"><Setter Property="Padding" Value="6"/><Setter Property="Margin" Value="3"/></Style>
+  <Style TargetType="ComboBox"><Setter Property="Margin" Value="3"/><Setter Property="MinWidth" Value="100"/></Style>
+  <Style TargetType="DatePicker"><Setter Property="Margin" Value="3"/><Setter Property="Width" Value="145"/></Style>
+ </UserControl.Resources>
+ <DockPanel Margin="18">
+  <TextBlock DockPanel.Dock="Bottom" Name="Feedback" Foreground="#9D451B" Margin="4,10" TextWrapping="Wrap"/>
+  <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+   <TextBlock FontWeight="Bold" FontSize="22" Text="任务" VerticalAlignment="Center" Margin="0,0,16,0"/>
+   <Button DockPanel.Dock="Right" Tag="projects">个人项目</Button>
+   <Button DockPanel.Dock="Right" Tag="refresh">刷新</Button>
+   <Button DockPanel.Dock="Right" Tag="quick">加入收件箱</Button>
+   <TextBox Name="Quick" KeyDown="QuickKey" ToolTip="输入标题，按回车快速收集"/>
+  </DockPanel>
+  <DockPanel DockPanel.Dock="Left" Width="265" Margin="0,0,14,0">
+   <WrapPanel DockPanel.Dock="Top">
+    <Button Tag="all">全部</Button><Button Tag="inbox">收件箱</Button><Button Tag="new">新建</Button>
+   </WrapPanel>
+   <TextBlock DockPanel.Dock="Top" Name="CountLabel" Margin="4,8" Foreground="#52627A"/>
+   <ListBox Name="Rows" SelectionChanged="SelectTask" BorderThickness="0">
+    <ListBox.ItemTemplate><DataTemplate><StackPanel Margin="6">
+     <TextBlock Text="{Binding Summary}" FontWeight="SemiBold"/>
+     <TextBlock Text="{Binding Info}" Foreground="#65758A" FontSize="12"/>
+    </StackPanel></DataTemplate></ListBox.ItemTemplate>
+   </ListBox>
+  </DockPanel>
+  <TabControl Padding="10">
+   <TabItem Header="任务详情">
+    <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel>
+     <TextBlock Text="标题"/><TextBox Name="TaskTitle" MaxLength="200"/>
+     <TextBlock Text="备注"/><TextBox Name="Note" MinHeight="55" AcceptsReturn="True" TextWrapping="Wrap"/>
+     <TextBlock Text="项目与分组"/><WrapPanel>
+      <ComboBox Name="Project" DisplayMemberPath="Title" SelectedValuePath="Id" SelectionChanged="ProjectChanged" MinWidth="160"/>
+      <ComboBox Name="Heading" DisplayMemberPath="Title" SelectedValuePath="Id"/>
+     </WrapPanel>
+     <WrapPanel>
+      <StackPanel><TextBlock Text="计划日期"/><DatePicker Name="Planned"/></StackPanel>
+      <StackPanel><TextBlock Text="截止日期"/><DatePicker Name="Due"/></StackPanel>
+      <CheckBox Name="Someday" VerticalAlignment="Bottom" Margin="6">某天</CheckBox>
+     </WrapPanel>
+     <TextBlock Text="任务标签（可多选）" Margin="0,8,0,4"/>
+     <ListBox Name="Assigned" SelectionMode="Multiple" DisplayMemberPath="Name" Height="70"/>
+     <WrapPanel Margin="0,8"><Button Tag="save" Background="#2554A5" Foreground="White">保存任务</Button>
+      <Button Tag="complete" Name="Toggle">完成</Button><Button Tag="delete" Foreground="#A43434">删除任务</Button>
+     </WrapPanel>
+    </StackPanel></ScrollViewer>
+   </TabItem>
+   <TabItem Header="核对清单">
+    <DockPanel><WrapPanel DockPanel.Dock="Bottom"><Button Tag="saveChecks">保存清单</Button>
+     <Button Tag="up">上移</Button><Button Tag="down">下移</Button><Button Tag="removeCheck">移除</Button></WrapPanel>
+     <TextBlock DockPanel.Dock="Top" Margin="4,8" Text="在空白行新增检查项。全部勾选不会自动完成任务。" TextWrapping="Wrap"/>
+     <DataGrid Name="Checks" AutoGenerateColumns="False" CanUserSortColumns="False" SelectionMode="Single">
+      <DataGrid.Columns><DataGridCheckBoxColumn Header="已核对" Binding="{Binding IsChecked}"/>
+       <DataGridTextColumn Header="内容" Width="*" Binding="{Binding Content}"/></DataGrid.Columns>
+     </DataGrid>
+    </DockPanel>
+   </TabItem>
+   <TabItem Header="重复">
+    <StackPanel>
+     <CheckBox Name="Active" Margin="3,12">启用重复计划</CheckBox>
+     <WrapPanel><TextBlock Text="每" VerticalAlignment="Center"/><TextBox Name="Interval" Width="62" Text="1"/>
+      <ComboBox Name="Frequency" SelectedIndex="0" SelectedValuePath="Tag">
+       <ComboBoxItem Tag="DAILY">天</ComboBoxItem><ComboBoxItem Tag="WEEKLY">周</ComboBoxItem>
+       <ComboBoxItem Tag="MONTHLY">月</ComboBoxItem><ComboBoxItem Tag="YEARLY">年</ComboBoxItem>
+      </ComboBox>
+     </WrapPanel>
+     <TextBlock Text="首期日期"/><DatePicker Name="Start" HorizontalAlignment="Left"/>
+     <TextBlock Text="结束日期（可留空）"/><DatePicker Name="End" HorizontalAlignment="Left"/>
+     <Button Tag="rule" HorizontalAlignment="Left">保存重复计划</Button>
+    </StackPanel>
+   </TabItem>
+   <TabItem Header="标签">
+    <StackPanel>
+     <ListBox Name="Labels" DisplayMemberPath="Name" Height="130" SelectionChanged="LabelChanged"/>
+     <TextBox Name="LabelName" MaxLength="50"/>
+     <WrapPanel><Button Tag="addLabel">新增</Button><Button Tag="rename">改名</Button><Button Tag="removeLabel">删除标签</Button></WrapPanel>
+     <TextBlock Text="当前所选项目的标签（可多选）" Margin="3,10"/>
+     <ListBox Name="ProjectLabelsList" SelectionMode="Multiple" DisplayMemberPath="Name" Height="90"/>
+     <Button Tag="projectLabels">保存项目标签</Button>
+    </StackPanel>
+   </TabItem>
+  </TabControl>
+ </DockPanel>
+</UserControl>
