@@ -21,7 +21,7 @@
 - [访谈纪要](02-requirements/访谈纪要.md) —— 干系人访谈提纲与记录模板
 - [需求分析模型包](03-models/) —— [用例图与活动图](03-models/uc/README.md) · [领域类图与 CRC](03-models/class/README.md) · [关键类状态图](03-models/state/README.md)
 - [设计规约 v1.1](04-design/) —— 构件详细设计、数据库字典、Windows 客户端概要设计；[设计评审单](04-design/评审单.md)
-- [测试计划](05-test/测试计划.md) · [B 模块验收](05-test/B-acceptance.md) · [日程模块测试报告](05-test/日程模块测试报告.md) · [共享项目与邀请测试报告](05-test/共享项目与邀请测试报告.md)
+- [测试计划](05-test/测试计划.md) · [测试报告](05-test/测试报告.md) · [A 模块验收](05-test/A-acceptance.md) · [B 模块验收](05-test/B-acceptance.md) · [日程模块测试报告](05-test/日程模块测试报告.md) · [共享项目与邀请测试报告](05-test/共享项目与邀请测试报告.md)
 - [迭代计划](06-iteration/迭代计划.md) · [迭代回顾](06-iteration/迭代回顾.md) · [贡献度互评表](06-iteration/贡献度互评表.md)
 - [部署说明](08-deploy/部署说明.md) · [演示脚本](08-deploy/演示脚本.md)
 - [GitHub 上传与提交规范](GitHub上传与提交规范.md) —— 分支、PR、Issue、大文件、密钥处理
