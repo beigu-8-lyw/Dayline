@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Dayline.Api;
 using Dayline.Api.Common;
 using Dayline.Api.Services;
@@ -22,13 +23,30 @@ public sealed class LocalDbFactAttribute : FactAttribute
 public class SqlCycleTests
 {
     /// <summary>
-    /// LocalDB 实例偶发启动失败（error 50 / Win32 0x89c5010a "SQL Server process failed to start"）时，
-    /// 稍等后重试。这类失败与测试逻辑无关，是 LocalDB 服务的冷启动抖动。
+    /// LocalDB 实例偶发启动失败（error 50 / Win32 0x89c5010a "SQL Server process failed to start"）。
+    /// GitHub Actions 的 `sqllocaldb start MSSQLLocalDB` 步骤本身也可能输出
+    /// "Cannot create an automatic instance"（退出码仍为 0）。此时在测试内主动
+    /// 调 `sqllocaldb start MSSQLLocalDB` 重启实例并重试（最多 3 次）。
     /// </summary>
     private static bool IsLocalDbStartupFailure(SqlException ex)
         => ex.Number == 50
            || ex.Message.Contains("LocalDB instance startup", StringComparison.OrdinalIgnoreCase)
            || ex.Message.Contains("Local Database Runtime", StringComparison.OrdinalIgnoreCase);
+
+    private static void TryStartLocalDb()
+    {
+        try
+        {
+            using var p = Process.Start(new ProcessStartInfo("sqllocaldb", "start MSSQLLocalDB")
+            {
+                UseShellExecute = false,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true
+            });
+            p?.WaitForExit(30_000);
+        }
+        catch (Exception) { /* 环境里没有 sqllocaldb 时忽略，交给下一轮连接尝试 */ }
+    }
 
     [LocalDbFact]
     public async Task ConcurrentScanAndCompletionGenerateOneInstance()
@@ -42,6 +60,7 @@ public class SqlCycleTests
             }
             catch (SqlException ex) when (attempt < 3 && IsLocalDbStartupFailure(ex))
             {
+                TryStartLocalDb();
                 await Task.Delay(TimeSpan.FromSeconds(3));
             }
         }
