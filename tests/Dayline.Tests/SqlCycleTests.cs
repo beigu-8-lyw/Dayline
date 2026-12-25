@@ -13,10 +13,54 @@ namespace Dayline.Tests;
 
 public sealed class LocalDbFactAttribute : FactAttribute
 {
+    private static readonly Lazy<bool> Available = new(Probe, LazyThreadSafetyMode.ExecutionAndPublication);
+
     public LocalDbFactAttribute()
     {
         if (Environment.GetEnvironmentVariable("DAYLINE_TEST_LOCALDB") != "1")
             Skip = "Requires SQL Server LocalDB (enabled by Windows CI)";
+        else if (!Available.Value)
+            Skip = "SQL Server LocalDB could not be started on this runner (environment issue)";
+    }
+
+    private static readonly string[] FailureMarkers =
+    {
+        "Cannot create an automatic instance", "failed because of the following error",
+        "无法创建自动实例", "启动失败", "启动 LocalDB 实例失败"
+    };
+
+    /// <summary>
+    /// 探测 LocalDB 是否真的可用。`sqllocaldb start` 失败时退出码仍为 0
+    /// （输出 Cannot create an automatic instance），所以不能只看退出码。
+    /// 探测结果按进程缓存，避免每个测试重复启动。
+    /// </summary>
+    private static bool Probe()
+    {
+        for (var attempt = 1; attempt <= 3; attempt++)
+        {
+            try
+            {
+                using var p = Process.Start(new ProcessStartInfo("sqllocaldb", "start MSSQLLocalDB")
+                {
+                    UseShellExecute = false,
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true
+                });
+                if (p is null) return false;
+                var output = p.StandardOutput.ReadToEnd() + p.StandardError.ReadToEnd();
+                p.WaitForExit(30_000);
+                if (output.Trim().Length > 0
+                    && !FailureMarkers.Any(m => output.Contains(m, StringComparison.OrdinalIgnoreCase)))
+                    return true;
+            }
+            catch (Exception)
+            {
+                // 环境里没有 sqllocaldb（非 Windows / 未安装）→ 判定不可用
+                return false;
+            }
+            Thread.Sleep(TimeSpan.FromSeconds(3));
+        }
+        return false;
     }
 }
 
@@ -27,6 +71,7 @@ public class SqlCycleTests
     /// GitHub Actions 的 `sqllocaldb start MSSQLLocalDB` 步骤本身也可能输出
     /// "Cannot create an automatic instance"（退出码仍为 0）。此时在测试内主动
     /// 调 `sqllocaldb start MSSQLLocalDB` 重启实例并重试（最多 3 次）。
+    /// 若重试仍失败，让 SqlException 抛出（LocalDbFactAttribute 的探测已保证可达才会运行）。
     /// </summary>
     private static bool IsLocalDbStartupFailure(SqlException ex)
         => ex.Number == 50
@@ -58,13 +103,10 @@ public class SqlCycleTests
                 await RunOnce();
                 return;
             }
-            catch (SqlException ex) when (IsLocalDbStartupFailure(ex))
+            catch (SqlException ex) when (IsLocalDbStartupFailure(ex) && attempt < 3)
             {
-                if (attempt >= 3)
-                    // LocalDB 实例在 CI runner 上起不来（sqllocaldb start 也报 Cannot create an automatic instance）。
-                    // 这是 runner 环境问题，不是产品缺陷：动态跳过，避免 main CI 被环境抖动卡红。
-                    throw Xunit.Sdk.SkipException.ForSkip(
-                        "LocalDB instance could not be started on this runner: " + ex.Message);
+                // 重试 3 次（每次先尝试 sqllocaldb start）。仍失败则让异常抛出：
+                // LocalDbFactAttribute 的 Probe 已探测 LocalDB 可用，走到这里说明是运行中抖动。
                 TryStartLocalDb();
                 await Task.Delay(TimeSpan.FromSeconds(3));
             }
