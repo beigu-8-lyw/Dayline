@@ -156,6 +156,7 @@ public class SmartViewServiceTests
         var today = new DateOnly(2026, 12, 20);
         Task(t, TestDb.UserA, "某天任务", someday: true);
         Task(t, TestDb.UserA, "随时任务", planned: today.AddDays(5));
+        Task(t, TestDb.UserA, "收件箱任务");           // 无项目、无排期 → 不进 anytime
         Task(t, TestDb.UserA, "已完成", completed: T0.UtcDateTime);
 
         var someday = await View(svc, "someday");
@@ -166,6 +167,49 @@ public class SmartViewServiceTests
         var titles = anytime.Json.GetProperty("items").EnumerateArray().Select(x => x.GetProperty("title").GetString()).ToList();
         Assert.Contains("随时任务", titles);
         Assert.DoesNotContain("某天任务", titles);
+        Assert.DoesNotContain("收件箱任务", titles);
+    }
+
+    [Fact]
+    public async Task anytime含活跃项目任务但不含已归档项目任务()
+    {
+        var (svc, t) = New();
+        using var _t = t;
+        var active = new PersonalProject { Id = Guid.NewGuid(), OwnerId = TestDb.UserA, Title = "活跃" };
+        var archived = new PersonalProject { Id = Guid.NewGuid(), OwnerId = TestDb.UserA, Title = "归档", Status = "ARCHIVED", ClosedAt = T0.UtcDateTime };
+        t.Db.PersonalProjects.AddRange(active, archived);
+        t.Db.SaveChanges();
+        Task(t, TestDb.UserA, "活跃项目任务", projectId: active.Id);
+        Task(t, TestDb.UserA, "归档项目任务", projectId: archived.Id);
+
+        var p = await View(svc, "anytime");
+        var titles = p.Json.GetProperty("items").EnumerateArray().Select(x => x.GetProperty("title").GetString()).ToList();
+        Assert.Contains("活跃项目任务", titles);
+        Assert.DoesNotContain("归档项目任务", titles);
+    }
+
+    [Fact]
+    public async Task upcoming含启用中重复规则的下一期预览()
+    {
+        var (svc, t) = New();
+        using var _t = t;
+        var today = new DateOnly(2026, 12, 20);
+        var source = Task(t, TestDb.UserA, "每周复盘", planned: today.AddDays(-3));
+        var rule = new RecurrenceRule
+        {
+            Id = Guid.NewGuid(), OwnerId = TestDb.UserA, SourceTaskId = source.Id,
+            Frequency = "WEEKLY", IntervalCount = 1, StartDate = today.AddDays(-3),
+            NextCycleDate = today.AddDays(4), Active = true
+        };
+        t.Db.Rules.Add(rule);
+        source.RuleId = rule.Id;
+        t.Db.SaveChanges();
+
+        var p = await View(svc, "upcoming");
+        var items = p.Json.GetProperty("buckets").EnumerateArray()
+            .SelectMany(b => b.GetProperty("items").EnumerateArray()).ToList();
+        Assert.Contains(items, i => i.GetProperty("type").GetString() == "recurrence-preview"
+            && i.GetProperty("title").GetString() == "每周复盘");
     }
 
     [Fact]
