@@ -50,7 +50,7 @@ src/
   Dayline.Infrastructure/  EF Core DbContext 与映射与迁移
   Dayline.Api/             ASP.NET Core 最小 API（账户、项目、任务与日程端点）
     Services/              PersonalScheduleService、ScheduleCategoryService、
-                           ReminderService、SharedScheduleService
+                           ReminderService、SharedScheduleService、SharedProjectService
   Dayline.Notifications/   UC46 通知派发（不依赖 WPF，可单元测试）
                            ReminderToastDispatcher、InAppBannerQueue、ReminderPollingService、
                            IReminderNotificationStore（内存/文件）、HttpReminderClaimSource

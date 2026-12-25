@@ -51,3 +51,20 @@ public sealed record SharedScheduleDto(
     Guid Id, Guid ProjectId, Guid PublisherId, string Title, DateTime StartAt, DateTime EndAt,
     string Scope, string Status, DateTime? CompletedAt, DateTime? CancelledAt, long Version,
     IReadOnlyList<Guid>? RecipientIds = null);
+
+// ---------- 共享项目与成员邀请（UC31–UC33） ----------
+public sealed record CreateSharedProjectRequest(string? Title);
+
+public sealed record SharedProjectDto(
+    Guid Id, string Title, string Role, DateTime CreatedAt, long Version);
+
+public sealed record SharedProjectMemberDto(
+    Guid UserId, string DisplayName, string Role, DateTime JoinedAt);
+
+public sealed record InviteMemberRequest(Guid? InviteeId, string? InviteeLoginName = null);
+
+public sealed record InvitationDto(
+    Guid Id, Guid ProjectId, string ProjectTitle, Guid InviterId, string InviterDisplayName,
+    Guid InviteeId, string Status, DateTime CreatedAt, DateTime ExpiresAt, long Version);
+
+public sealed record MembershipDto(Guid ProjectId, Guid UserId, string Role, DateTime JoinedAt, bool Active, long Version);
