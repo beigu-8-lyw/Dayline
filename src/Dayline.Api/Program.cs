@@ -50,6 +50,8 @@ builder.Services.AddScoped<ScheduleCategoryService>();
 builder.Services.AddScoped<ReminderService>();
 builder.Services.AddScoped<SharedScheduleService>();
 builder.Services.AddScoped<SharedProjectService>();
+builder.Services.AddScoped<SearchService>();
+builder.Services.AddScoped<DateParseService>();
 
 var app = builder.Build();
 
@@ -109,6 +111,7 @@ accounts.MapDelete("/sessions/{id:guid}", async (Guid id, HttpContext http, Acco
     => http.GetActor() is { } actor ? await svc.RevokeAsync(actor, id, ct) : ApiErrors.Unauthenticated());
 
 app.MapPersonalSchedules();
+app.MapSearchAndDates();
 
 // ---------- 共享项目与成员邀请（UC31–UC33） ----------
 app.MapSharedProjects();

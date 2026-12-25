@@ -52,7 +52,7 @@ dotnet test tests/Dayline.Tests -c Release --no-build
 ```
 
 - CI（windows-2022 + SQL Server LocalDB）：`guard` ✅、`test` ✅（main @ `145bbcd`，2m35s）。
-- 测试总数 106，1 个需 LocalDB 的测试在无 LocalDB 时跳过。
+- 测试总数 144（含 LocalDB 并发测试）。
 - 本机没有 LocalDB 时，`AccountApiTests` 需要 `WebApplicationFactory` 的 content root（xunit console runner 下不可用）；由 CI 的 `dotnet test` 覆盖。
 
 ## 5. 尚未覆盖（如实登记）
