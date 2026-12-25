@@ -4,6 +4,8 @@
 
 ## 用 Docker Compose 启动服务器
 
+部署到 Ubuntu 云服务器时，请使用[课程演示服务器部署指南](docs/08-deploy/README.md)。服务器脚本使用独立的 `.env.server` 和 `docker-compose.server.yml`，负责数据库备份、迁移、应用账户、Nginx 和 HTTPS。下方命令用于本地开发测试，请勿在同一 Compose 项目中混用。
+
 在仓库根目录运行。默认使用 SQL Server 2022 Developer 进行开发测试，数据库容器指定为 linux/amd64，ARM 主机需要能运行 amd64 镜像。WPF 客户端单独在 Windows 上运行。
 
 1. 首次配置执行 `cp -n .env.example .env`，已有文件请对照模板补充变量。

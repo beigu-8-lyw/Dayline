@@ -15,6 +15,13 @@ namespace Dayline.Tests;
 
 public class AccountApiTests : IDisposable
 {
+    [Fact]
+    public async Task Health_ReportsConnectedDatabaseWithoutAuthentication()
+    {
+        var result = await _http.GetFromJsonAsync<JsonElement>("/health");
+        Assert.Equal("ok", result.GetProperty("status").GetString());
+    }
+
     private const string Password = "test-password";
     private const string Api = "/api/v1/";
     private readonly FakeClock _clock = new(DateTimeOffset.UtcNow);
