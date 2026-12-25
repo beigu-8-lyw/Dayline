@@ -201,6 +201,9 @@ public partial class TaskWorkspace : UserControl
                 else filter = "";
                 break;
             case "refresh": break;
+            case "parseDate":
+                await ParseNaturalDate();
+                return;
             case "quick":
                 focus = (await api.Send<TaskRow>(HttpMethod.Post, "tasks", new { title = Quick.Text })).Id;
                 Quick.Clear();
@@ -296,5 +299,40 @@ public partial class TaskWorkspace : UserControl
             return;
         }
         await Reload(focus);
+    }
+
+    /// <summary>
+    /// UC28：自然语言日期解析（POST /api/v1/dates/parse）。
+    /// RESOLVED → 回填计划日期并显示解释；AMBIGUOUS → 列出候选日期供用户选择；UNRECOGNIZED → 提示改用日历。
+    /// 解析不写任何业务记录，用户确认（回填）后才在保存任务时写入。
+    /// </summary>
+    private async Task ParseNaturalDate()
+    {
+        var text = NaturalDate.Text.Trim();
+        if (text.Length == 0) { DateHint.Text = "请输入日期表达，或直接使用日历选择。"; return; }
+
+        var result = await api.Send<DateParseResponse>(HttpMethod.Post, "dates/parse",
+            new { text, refDate = DateTime.Today.ToString("yyyy-MM-dd"), timeZone = "Asia/Shanghai" });
+
+        if (result.Status == "RESOLVED" && result.ResolvedDate is string resolved)
+        {
+            Planned.SelectedDate = DateTime.Parse(resolved);
+            DateHint.Text = $"已解析：{result.DisplayText}（{result.Message}）";
+            return;
+        }
+        if (result.Status == "AMBIGUOUS" && result.Candidates.Length > 0)
+        {
+            var choice = MessageBox.Show(
+                "日期有歧义，请选择：\n\n" + string.Join("\n", result.Candidates.Select((c, i) => $"{i + 1}. {c.Label}")) +
+                "\n\n选「是」使用第一个候选，选「否」改用日历。",
+                "Dayline 日期解析", MessageBoxButton.YesNo, MessageBoxImage.Question);
+            if (choice == MessageBoxResult.Yes)
+            {
+                Planned.SelectedDate = DateTime.Parse(result.Candidates[0].Date);
+                DateHint.Text = $"已选择：{result.Candidates[0].Label}";
+            }
+            return;
+        }
+        DateHint.Text = "无法识别该日期，请重新输入或使用日历选择。";
     }
 }

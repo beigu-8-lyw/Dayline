@@ -75,3 +75,7 @@ public record ProjectDetail(ProjectRow Project, HeadingRow[] Headings, ProjectTa
 
 public record SearchHit(string Type, Guid Id, string Title, string Subtitle, Guid? ProjectId);
 public record SearchResponse(string Kind, string? TargetView, string? AnchorDate, SearchHit[]? Items);
+
+
+public record DateCandidateRow(string Date, string Label);
+public record DateParseResponse(string Status, string? ResolvedDate, DateCandidateRow[] Candidates, string DisplayText, string Message);

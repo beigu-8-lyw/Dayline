@@ -47,6 +47,12 @@
       <StackPanel><TextBlock Text="截止日期"/><DatePicker Name="Due"/></StackPanel>
       <CheckBox Name="Someday" VerticalAlignment="Bottom" Margin="6">某天</CheckBox>
      </WrapPanel>
+     <WrapPanel Margin="0,4,0,0">
+      <TextBlock Text="自然语言日期" VerticalAlignment="Center" Margin="3,0,6,0" Foreground="#52627A"/>
+      <TextBox Name="NaturalDate" Width="200" ToolTip="例如：两周后 / 明天 / 本月最后一个周三 / 2026-12-25"/>
+      <Button Tag="parseDate">解析并填入计划日期</Button>
+     </WrapPanel>
+     <TextBlock Name="DateHint" TextWrapping="Wrap" Foreground="#52627A" Margin="4,2,0,0"/>
      <TextBlock Text="任务标签（可多选）" Margin="0,8,0,4"/>
      <ListBox Name="Assigned" SelectionMode="Multiple" DisplayMemberPath="Name" Height="70"/>
      <WrapPanel Margin="0,8"><Button Tag="save" Background="#096FF0" Foreground="White">保存任务</Button>

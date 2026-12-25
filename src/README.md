@@ -99,7 +99,7 @@ dotnet test tests/Dayline.Tests/Dayline.Tests.csproj
 
 - 成员管理构件（`Membership` 目前仅为只读投影）
 - 客户端目前仍从 `GET /tasks` 拉取后本地筛选智能视图（服务端 `GET /api/v1/views/{view}` 已可用，尚未接入客户端）
-- 客户端搜索已接入 `GET /api/v1/search`（含「明天」「截止日期」「重复」快捷词）；日期输入仍未接入 `POST /api/v1/dates/parse`
+- 客户端搜索已接入 `GET /api/v1/search`（含「明天」「截止日期」「重复」快捷词）；任务编辑器的「自然语言日期」已接入 `POST /api/v1/dates/parse`（RESOLVED 回填计划日期、AMBIGUOUS 列候选）
 - B 已提供任务和共享维护控件及独立演示，正式主窗口和个人日程 XAML 尚待集成
 
 ## 个人项目管理（UC03–UC09，#123）
