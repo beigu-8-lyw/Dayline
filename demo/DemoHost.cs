@@ -41,6 +41,8 @@ public sealed class DemoHost : IAsyncDisposable
         builder.Services.AddScoped<PersonalScheduleService>();
         builder.Services.AddScoped<ScheduleCategoryService>();
         builder.Services.AddScoped<ReminderService>();
+        builder.Services.AddScoped<SearchService>();
+        builder.Services.AddScoped<DateParseService>();
         builder.Services.AddHostedService<RecurrenceWorker>();
         app = builder.Build();
         app.UseMiddleware<ActorContextMiddleware>();
@@ -58,6 +60,7 @@ public sealed class DemoHost : IAsyncDisposable
         app.MapSharedSchedules();
         app.MapSharedProjects();
         app.MapPersonalSchedules();
+        app.MapSearchAndDates();
     }
 
     public async Task Start()
