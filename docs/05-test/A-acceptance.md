@@ -7,7 +7,7 @@
 | 主责用例 | UC01–UC02、UC40–UC42（账号与会话）；UC03–UC09（个人项目） |
 | 实现 PR | #127（账号注册、登录、会话管理、桌面客户端与容器部署）；#125（个人项目、领域分区、任务进度、分组归档） |
 | 测试类 | `AccountApiTests`、`AccountProjectEntityTests`、`ProjectTests` |
-| 最近记录 | 2026-12-24（main @ `145bbcd`） |
+| 最近记录 | 2026-12-26（main @ `c81e40e`） |
 
 ## 1. 账号与会话（UC01–UC02、UC40–UC42）
 
@@ -51,8 +51,8 @@ dotnet build Dayline.sln -c Release
 dotnet test tests/Dayline.Tests -c Release --no-build
 ```
 
-- CI（windows-2022 + SQL Server LocalDB）：`guard` ✅、`test` ✅（main @ `145bbcd`，2m35s）。
-- 测试总数 144（含 LocalDB 并发测试）。
+- CI（windows-2022 + SQL Server LocalDB）：`guard` ✅、`test` ✅（main @ `c81e40e`，1m52s）。
+- 测试总数 162（含 LocalDB 并发测试）。
 - 本机没有 LocalDB 时，`AccountApiTests` 需要 `WebApplicationFactory` 的 content root（xunit console runner 下不可用）；由 CI 的 `dotnet test` 覆盖。
 
 ## 5. 尚未覆盖（如实登记）
