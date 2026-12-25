@@ -4,6 +4,7 @@ using Dayline.Api.Services;
 using Dayline.Domain.Entities;
 using Dayline.Infrastructure;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Xunit;
 
@@ -20,8 +21,33 @@ public sealed class LocalDbFactAttribute : FactAttribute
 
 public class SqlCycleTests
 {
+    /// <summary>
+    /// LocalDB 实例偶发启动失败（error 50 / Win32 0x89c5010a "SQL Server process failed to start"）时，
+    /// 稍等后重试。这类失败与测试逻辑无关，是 LocalDB 服务的冷启动抖动。
+    /// </summary>
+    private static bool IsLocalDbStartupFailure(SqlException ex)
+        => ex.Number == 50
+           || ex.Message.Contains("LocalDB instance startup", StringComparison.OrdinalIgnoreCase)
+           || ex.Message.Contains("Local Database Runtime", StringComparison.OrdinalIgnoreCase);
+
     [LocalDbFact]
     public async Task ConcurrentScanAndCompletionGenerateOneInstance()
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                await RunOnce();
+                return;
+            }
+            catch (SqlException ex) when (attempt < 3 && IsLocalDbStartupFailure(ex))
+            {
+                await Task.Delay(TimeSpan.FromSeconds(3));
+            }
+        }
+    }
+
+    private static async Task RunOnce()
     {
         var database = "DaylineTests_" + Guid.NewGuid().ToString("N");
         var options = new DbContextOptionsBuilder<DaylineDbContext>()
@@ -62,7 +88,8 @@ public class SqlCycleTests
         }
         finally
         {
-            await setup.Database.EnsureDeletedAsync();
+            try { await setup.Database.EnsureDeletedAsync(); }
+            catch (SqlException) { /* 清理失败不影响测试结果 */ }
         }
     }
 }
