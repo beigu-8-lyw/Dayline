@@ -113,6 +113,28 @@ public sealed class SmartViewService(DaylineDbContext db, TimeProvider clock)
             list.Add(ScheduleRow(s));
         }
 
+        // 启用中的 RecurrenceRule.nextCycleDate 在未来区间内、且同周期实例尚未生成时，给出虚拟计划预览项（避免重复）
+        var previews = await (
+            from r in db.Rules.AsNoTracking()
+            join src in db.Tasks.AsNoTracking() on r.SourceTaskId equals src.Id
+            where r.OwnerId == owner && r.Active && r.NextCycleDate != null
+                  && r.NextCycleDate > today && r.NextCycleDate <= end
+            select new { r.Id, r.NextCycleDate, src.Title, src.ProjectId }
+        ).ToListAsync(ct);
+        foreach (var pv in previews)
+        {
+            var exists = await db.Tasks.IgnoreQueryFilters().AnyAsync(t =>
+                t.OwnerId == owner && t.RuleId == pv.Id && t.CycleDate == pv.NextCycleDate, ct);
+            if (exists) continue;
+            var date = pv.NextCycleDate!.Value;
+            if (!buckets.TryGetValue(date, out var list)) buckets[date] = list = new();
+            list.Add(new
+            {
+                type = "recurrence-preview", ruleId = pv.Id, title = pv.Title,
+                plannedDate = date, projectId = pv.ProjectId
+            });
+        }
+
         return Results.Ok(new
         {
             view = "upcoming",
@@ -152,7 +174,7 @@ public sealed class SmartViewService(DaylineDbContext db, TimeProvider clock)
     {
         var tasks = await db.Tasks.AsNoTracking()
             .Where(t => t.OwnerId == owner && t.CompletedAt == null && !t.IsSomeday
-                        && (t.ProjectId == null
+                        && ((t.ProjectId == null && t.PlannedDate != null)
                             || db.PersonalProjects.Any(p => p.OwnerId == owner && p.Id == t.ProjectId && p.Status == "ACTIVE")))
             .OrderBy(t => t.ProjectId == null).ThenBy(t => t.ProjectId).ThenBy(t => t.CreatedAt)
             .ToListAsync(ct);
