@@ -10,6 +10,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="Dayline.Demo" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Dayline.Notifications\Dayline.Notifications.csproj" />
   </ItemGroup>
 

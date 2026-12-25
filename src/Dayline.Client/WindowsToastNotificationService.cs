@@ -9,18 +9,25 @@ namespace Dayline.Client;
 /// 用 Microsoft.Toolkit.Uwp.Notifications 弹出 Windows 系统通知（Toast）。
 /// 系统通知被禁用或不可用时返回 DegradedToInApp，由 ReminderToastDispatcher 降级到应用内提示条。
 /// </summary>
-public sealed class WindowsToastNotificationService : IReminderNotificationPresenter
+public sealed class WindowsToastNotificationService : IReminderNotificationPresenter, IDisposable
 {
-    private readonly TimeZoneInfo _timeZone;
+    internal TimeZoneInfo DisplayZone { get; set; }
     private readonly string _appId;
     private readonly Action<Guid>? _onActivated;
 
     public WindowsToastNotificationService(TimeZoneInfo? timeZone = null, Action<Guid>? onActivated = null, string? appId = null)
     {
-        _timeZone = timeZone ?? TimeZoneInfo.Local;
+        DisplayZone = timeZone ?? TimeZoneInfo.Local;
         _onActivated = onActivated;
         _appId = appId ?? "Dayline";
-        ToastNotificationManagerCompat.OnActivated += OnToastActivated;
+        try { ToastNotificationManagerCompat.OnActivated += OnToastActivated; }
+        catch (Exception) { unavailable = true; }
+    }
+
+    private readonly bool unavailable;
+    public void Dispose()
+    {
+        if (!unavailable) ToastNotificationManagerCompat.OnActivated -= OnToastActivated;
     }
 
     private void OnToastActivated(ToastNotificationActivatedEventArgsCompat e)
@@ -32,9 +39,10 @@ public sealed class WindowsToastNotificationService : IReminderNotificationPrese
 
     public Task<NotificationOutcome> ShowAsync(ReminderNotification notification, CancellationToken cancellationToken = default)
     {
+        if (unavailable) return Task.FromResult(NotificationOutcome.DegradedToInApp);
         try
         {
-            var localStart = notification.StartAtLocal(_timeZone);
+            var localStart = notification.StartAtLocal(DisplayZone);
             new ToastContentBuilder()
                 .AddArgument("scheduleId", notification.ScheduleId.ToString())
                 .AddText(notification.Title)

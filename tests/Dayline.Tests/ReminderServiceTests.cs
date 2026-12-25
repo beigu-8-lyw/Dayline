@@ -34,6 +34,22 @@ public class ReminderServiceTests
     }
 
     [Fact]
+    public async Task 待提醒列表仅对本人可见且排除取消项()
+    {
+        var (svc, t, _) = New();
+        using var db = t;
+        var s = SeedSchedule(t, TestDb.UserA, T0.AddHours(2).UtcDateTime, T0.AddHours(3).UtcDateTime);
+        var user = Actor(TestDb.UserA);
+        await svc.CreateAsync(user, s.Id, new CreateReminderRequest(T0.AddHours(1)), default);
+        Assert.Equal(404, (await ResultProbe.ExecuteAsync(await svc.PendingAsync(Actor(TestDb.UserB), s.Id, default))).Status);
+        async Task<int> Count() => (await ResultProbe.ExecuteAsync(await svc.PendingAsync(user, s.Id, default)))
+            .Json.GetProperty("items").GetArrayLength();
+        Assert.Equal(1, await Count());
+        await svc.DeleteAsync(user, t.Db.ScheduleReminders.Single().Id, default);
+        Assert.Equal(0, await Count());
+    }
+
+    [Fact]
     public async Task 同刻重复设置只保留一条()
     {
         var (svc, t, _) = New();

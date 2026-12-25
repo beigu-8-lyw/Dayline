@@ -9,9 +9,10 @@ public sealed class TaskApi(HttpClient http)
 {
     public async Task<T> Read<T>(string path) => await Send<T>(HttpMethod.Get, path);
 
-    public async Task<T> Send<T>(HttpMethod method, string path, object? body = null, long? version = null)
+    public async Task<T> Send<T>(HttpMethod method, string path, object? body = null, long? version = null, string? requestKey = null)
     {
         using var request = new HttpRequestMessage(method, "/api/v1/" + path);
+        if (requestKey != null) request.Headers.Add("Idempotency-Key", requestKey);
         if (body != null) request.Content = JsonContent.Create(body);
         if (version.HasValue) request.Headers.IfMatch.ParseAdd($"\"{version}\"");
         using var response = await http.SendAsync(request);
@@ -24,6 +25,8 @@ public sealed class TaskApi(HttpClient http)
                 if (error.TryGetProperty("message", out var text)) message = text.GetString() ?? message;
             }
             catch (JsonException) { }
+            if (response.StatusCode == System.Net.HttpStatusCode.PreconditionFailed)
+                message = "内容已被修改。请关闭编辑窗口并刷新后重试。";
             throw new HttpRequestException(message, null, response.StatusCode);
         }
         if (response.StatusCode == System.Net.HttpStatusCode.NoContent) return default!;

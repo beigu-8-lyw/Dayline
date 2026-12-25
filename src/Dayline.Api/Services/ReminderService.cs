@@ -13,6 +13,16 @@ public sealed class ReminderService
     private readonly DaylineDbContext _db;
     private readonly TimeProvider _clock;
     public ReminderService(DaylineDbContext db, TimeProvider clock) { _db = db; _clock = clock; }
+    public async Task<IResult> PendingAsync(ActorContext actor, Guid scheduleId, CancellationToken ct)
+    {
+        if (!await _db.PersonalSchedules.AnyAsync(s => s.Id == scheduleId && s.OwnerId == actor.UserId, ct))
+            return ApiErrors.NotFound();
+        var pending = await _db.ScheduleReminders.AsNoTracking()
+            .Where(r => r.ScheduleId == scheduleId && r.Status == ReminderStatus.PENDING)
+            .OrderBy(r => r.RemindAt).ToListAsync(ct);
+        return Results.Json(new { items = pending.Select(ToDto) });
+    }
+
     private DateTime NowUtc => _clock.GetUtcNow().UtcDateTime;
 
     /// <summary>创建提醒：remindAt 须晚于现在且不晚于日程开始；同日程同刻同渠道去重（200 复用）。</summary>
