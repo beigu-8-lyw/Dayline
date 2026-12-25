@@ -16,6 +16,7 @@ public partial class TaskWorkspace : UserControl
     private RuleData? rule;
     private ProjectLabels? projectLabels;
     private bool loading;
+    private bool singleTask;
     private string filter = "";
     private int selection;
     private int projectSelection;
@@ -34,6 +35,25 @@ public partial class TaskWorkspace : UserControl
         api = new(http);
         filter = projectId.HasValue ? $"?projectId={projectId}" + (tagId.HasValue ? $"&tagId={tagId}" : "") : "";
         await Run(() => Reload(null));
+    }
+
+    internal async Task OpenAsync(HttpClient http, Guid? projectId, Guid? taskId, DateTime? planned, bool someday)
+    {
+        singleTask = true;
+        MinWidth = 460;
+        TaskTools.Visibility = TaskList.Visibility = Visibility.Collapsed;
+        api = new(http);
+        filter = projectId.HasValue ? $"?projectId={projectId}" : "";
+        await Reload(taskId);
+        if (taskId != null && current?.Id != taskId)
+            throw new InvalidOperationException("该任务已移动或删除，请刷新。");
+        if (taskId == null)
+        {
+            await Act("new");
+            Planned.SelectedDate = planned;
+            Someday.IsChecked = someday;
+        }
+        IsEnabled = true;
     }
 
     private async Task Run(Func<Task> action)
@@ -248,7 +268,33 @@ public partial class TaskWorkspace : UserControl
                 }
                 break;
         }
+        if (singleTask && key == "delete")
+        {
+            Window.GetWindow(this)?.Close();
+            return;
+        }
+        if (singleTask && key == "save")
+        {
+            filter = "";
+            Feedback.Text = "任务已保存。可以继续设置清单和重复计划。";
+        }
         if (key is not ("all" or "inbox" or "refresh")) Changed?.Invoke(this, EventArgs.Empty);
+        if (singleTask && current == null && key == "projectLabels")
+        {
+            await UpdateProject(Heading.SelectedValue as Guid?);
+            Feedback.Text = "项目标签已保存。";
+            return;
+        }
+        if (singleTask && current == null && key is ("addLabel" or "rename" or "removeLabel"))
+        {
+            var selectedTags = Selected(Assigned);
+            var projectTags = Selected(ProjectLabelsList);
+            var tags = (await api.Read<TaskPage<TagRow>>("tags")).Items;
+            Labels.ItemsSource = Assigned.ItemsSource = ProjectLabelsList.ItemsSource = tags;
+            SelectTags(Assigned, selectedTags);
+            SelectTags(ProjectLabelsList, projectTags);
+            return;
+        }
         await Reload(focus);
     }
 }

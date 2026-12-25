@@ -29,7 +29,7 @@ public static class Entry
         {
             try
             {
-                await host.Start();
+                await Task.Run(host.Start);
                 var user = host.Client(host.Owner);
                 var other = host.Client(host.Partner);
                 clients.Token.Register(user.Dispose);
@@ -54,6 +54,8 @@ public static class Entry
                     if (tasks.TaskCount != 1 || editor.ScheduleTitle != "团队评审" ||
                         partner.ScheduleTitle != editor.ScheduleTitle)
                         throw new InvalidOperationException("WPF 数据加载失败");
+                    app.ShutdownMode = ShutdownMode.OnExplicitShutdown;
+                    await WorkspaceSmoke.Run(host);
                     app.Shutdown(0);
                 }
             }

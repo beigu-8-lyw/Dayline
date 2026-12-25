@@ -227,6 +227,21 @@ public sealed class SharedProjectService(DaylineDbContext db, TimeProvider clock
         return Results.Json(ToMembershipDto(membership));
     }
 
+    public async Task<IResult> DeclineAsync(ActorContext actor, Guid invitationId, CancellationToken ct)
+    {
+        var invitation = await db.Invitations.FirstOrDefaultAsync(
+            i => i.Id == invitationId && i.InviteeId == actor.UserId, ct);
+        if (invitation is null) return ApiErrors.NotFound();
+        if (invitation.Status == InvitationStatus.DECLINED) return Results.NoContent();
+        if (invitation.Status != InvitationStatus.PENDING || invitation.ExpiresAt <= Now)
+            return ApiErrors.Conflict("邀请已失效，请刷新列表。");
+        invitation.Status = InvitationStatus.DECLINED;
+        invitation.Version++;
+        try { await db.SaveChangesAsync(ct); }
+        catch (DbUpdateConcurrencyException) { return ApiErrors.Conflict("邀请已更新，请刷新列表。"); }
+        return Results.NoContent();
+    }
+
     private static SharedProjectDto ToDto(SharedProject p, string role)
         => new(p.Id, p.Title, role, p.CreatedAt, p.Version);
 

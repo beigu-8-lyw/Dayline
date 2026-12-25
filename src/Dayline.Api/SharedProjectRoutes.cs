@@ -43,6 +43,13 @@ public static class SharedProjectRoutes
             return actor is null ? ApiErrors.Unauthenticated() : await svc.MyInvitationsAsync(actor, ct);
         });
 
+        app.MapPut("/api/v1/invitations/{id:guid}/decline", async (HttpContext http, SharedProjectService svc,
+            Guid id, CancellationToken ct) =>
+        {
+            var actor = http.GetActor();
+            return actor is null ? ApiErrors.Unauthenticated() : await svc.DeclineAsync(actor, id, ct);
+        });
+
         app.MapPut("/api/v1/invitations/{id:guid}/acceptance", async (HttpContext http, SharedProjectService svc,
             Guid id, CancellationToken ct) =>
         {

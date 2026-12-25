@@ -1,8 +1,12 @@
 using System.Net.Http;
 using Dayline.Api;
 using Dayline.Api.Common;
+using Dayline.Api.Contracts;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Identity;
 using Dayline.Api.Services;
 using Dayline.Domain.Entities;
+using Dayline.Domain.Services;
 using Dayline.Infrastructure;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.EntityFrameworkCore;
@@ -28,6 +32,9 @@ public sealed class DemoHost : IAsyncDisposable
         builder.Services.AddDbContext<DaylineDbContext>(o => o.UseInMemoryDatabase(name)
             .ConfigureWarnings(w => w.Ignore(InMemoryEventId.TransactionIgnoredWarning)));
         builder.Services.AddSingleton(TimeProvider.System);
+        builder.Services.AddScoped<AccountService>();
+        builder.Services.AddScoped<IPasswordHasher<AppUser>, PasswordHasher<AppUser>>();
+        builder.Services.AddSingleton<IExternalAuthProvider, UnconfiguredExternalAuthProvider>();
         builder.Services.AddScoped<TaskService>();
         builder.Services.AddScoped<SharedScheduleService>();
         builder.Services.AddScoped<SharedProjectService>();
@@ -37,6 +44,16 @@ public sealed class DemoHost : IAsyncDisposable
         builder.Services.AddHostedService<RecurrenceWorker>();
         app = builder.Build();
         app.UseMiddleware<ActorContextMiddleware>();
+        app.MapPost("/api/v1/accounts", (RegisterRequest req, AccountService service, CancellationToken ct) =>
+            service.RegisterAsync(req, ct));
+        app.MapPost("/api/v1/sessions/password", (LoginRequest req, AccountService service, CancellationToken ct) =>
+            service.LoginAsync(req, ct));
+        app.MapGet("/api/v1/me", (HttpContext http, AccountService service, CancellationToken ct) =>
+            service.ProfileAsync(http, null, ct));
+        app.MapGet("/api/v1/sessions", (HttpContext http, AccountService service, CancellationToken ct) =>
+            http.GetActor() is { } actor ? service.SessionsAsync(actor, ct) : Task.FromResult(ApiErrors.Unauthenticated()));
+        app.MapDelete("/api/v1/sessions/current", (HttpContext http, AccountService service, CancellationToken ct) =>
+            http.GetActor() is { } actor ? service.RevokeAsync(actor, null, ct) : Task.FromResult(ApiErrors.Unauthenticated()));
         app.MapTasks();
         app.MapSharedSchedules();
         app.MapSharedProjects();
@@ -61,7 +78,7 @@ public sealed class DemoHost : IAsyncDisposable
             });
         }
         db.AddRange(
-            new PersonalProject { Id = Project, OwnerId = Owner, Title = "软件工程" },
+            new PersonalProject { Id = Project, OwnerId = Owner, Title = "软件工程", Goal = "围绕课程验收，整理本周的开发任务和演示材料。" },
             new PersonalProject { Id = Guid.NewGuid(), OwnerId = Owner, Title = "读书计划" },
             new ProjectHeading { Id = Guid.NewGuid(), ProjectId = Project, Title = "验收准备" },
             new Tag { OwnerId = Owner, Name = "课程" },

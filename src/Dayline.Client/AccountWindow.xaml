@@ -3,7 +3,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     Title="Dayline · 账户" Width="484" Height="680" MinWidth="390" MinHeight="480"
     WindowStartupLocation="CenterScreen" FontFamily="Microsoft YaHei UI" FontSize="14"
-    Background="#F4F6FB" Foreground="#192943">
+    Background="#F4F5F7" Foreground="#192943">
     <Window.Resources>
         <Style TargetType="TextBox">
             <Setter Property="Padding" Value="10,8"/>
@@ -18,7 +18,7 @@
             <Setter Property="Cursor" Value="Hand"/>
         </Style>
         <Style x:Key="Primary" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-            <Setter Property="Background" Value="#2657BF"/>
+            <Setter Property="Background" Value="#096FF0"/>
             <Setter Property="Foreground" Value="White"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
         </Style>
@@ -37,6 +37,7 @@
                         <PasswordBox x:Name="Secret" MaxLength="128" Padding="10,8" BorderBrush="#C5CDDE" Margin="0,6,0,16"/>
                         <TextBlock x:Name="Hint" Visibility="Collapsed" TextWrapping="Wrap" Foreground="#576785"
                             Text="用户名为 3–32 位英文字母、数字或下划线。密码为 8–128 位。" Margin="0,0,0,16"/>
+                        <CheckBox x:Name="Remember" Margin="0,0,0,14" Content="在这台电脑上保持登录"/>
                         <Button x:Name="Submit" Content="登录" Style="{StaticResource Primary}" Click="Authenticate" IsDefault="True"/>
                         <Button x:Name="Switch" Content="还没有账户？注册" Background="Transparent" Click="ToggleMode" Margin="0,10,0,0"/>
                     </StackPanel>
@@ -75,7 +76,8 @@
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
-                        <Button Content="退出登录" Foreground="#AB3341" Background="#FFF0F1" Margin="0,20,0,0" Click="Logout"/>
+                        <Button Content="返回工作区" Click="Back" Margin="0,16,0,0"/>
+                        <Button Name="SignOut" Content="退出登录" Foreground="#AB3341" Background="#FFF0F1" Margin="0,20,0,0" Click="Logout"/>
                     </StackPanel>
                 </StackPanel>
             </Border>

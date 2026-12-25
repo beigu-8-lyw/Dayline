@@ -12,6 +12,15 @@ namespace Dayline.Client;
 /// </summary>
 public partial class ReminderCenterControl : UserControl
 {
+    private WindowsToastNotificationService? toast;
+    internal void UseZone(TimeZoneInfo zone)
+    {
+        timeZone = zone;
+        if (toast != null) toast.DisplayZone = zone;
+        Refresh();
+    }
+
+    internal void Disconnect() => toast?.Dispose();
     private ReminderToastDispatcher? dispatcher;
     private InAppBannerQueue? banners;
     private TimeZoneInfo timeZone = TimeZoneInfo.Local;
@@ -30,7 +39,7 @@ public partial class ReminderCenterControl : UserControl
         IReminderNotificationStore? store = null)
     {
         var claim = new HttpReminderClaimSource(http);
-        presenter ??= new WindowsToastNotificationService(timeZone, sid => OpenScheduleRequested?.Invoke(this, sid));
+        presenter ??= toast = new WindowsToastNotificationService(timeZone, sid => OpenScheduleRequested?.Invoke(this, sid));
         store ??= new FileReminderNotificationStore(Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Dayline", "notifications.json"));
         banners = new InAppBannerQueue();
@@ -68,6 +77,7 @@ public partial class ReminderCenterControl : UserControl
 
     private void Refresh()
     {
+        if (!Dispatcher.CheckAccess()) { Dispatcher.InvokeAsync(Refresh); return; }
         if (dispatcher is null) return;
         Banners.ItemsSource = banners?.Items.Select(n => new BannerItem
         {
@@ -76,7 +86,7 @@ public partial class ReminderCenterControl : UserControl
             TimeText = n.StartAtLocal(timeZone).ToString("yyyy-MM-dd HH:mm")
         }).ToList();
         Records.ItemsSource = dispatcher.Records
-            .Select(r => $"{r.AtUtc:HH:mm:ss}  {r.Title}  →  {(r.Outcome == NotificationOutcome.Shown ? "Windows 通知" : "应用内提示条（降级）")}")
+            .Select(r => $"{TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(r.AtUtc, DateTimeKind.Utc), timeZone):MM-dd HH:mm}  {r.Title}  →  {(r.Outcome == NotificationOutcome.Shown ? "Windows 通知" : "应用内提示条（降级）")}")
             .ToList();
     }
 

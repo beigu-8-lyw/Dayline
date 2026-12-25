@@ -35,6 +35,24 @@ public class SharedProjectServiceTests
         return Guid.Parse(p.Json.GetProperty("id").GetString()!);
     }
 
+    [Fact]
+    public async Task 拒绝邀请仅受邀人可操作且不能再接受()
+    {
+        var (svc, t, _) = New();
+        using var db = t;
+        SeedUsers(t, TestDb.UserA, TestDb.UserB);
+        var project = await CreateProject(svc, TestDb.UserA);
+        await svc.InviteAsync(Actor(TestDb.UserA), project, new InviteMemberRequest(TestDb.UserB), default);
+        var id = t.Db.Invitations.Single().Id;
+        async Task<int> Decline(Guid user) =>
+            (await ResultProbe.ExecuteAsync(await svc.DeclineAsync(Actor(user), id, default))).Status;
+        Assert.Equal(404, await Decline(TestDb.UserA));
+        Assert.Equal(204, await Decline(TestDb.UserB));
+        Assert.Equal(204, await Decline(TestDb.UserB));
+        Assert.Equal(409, (await ResultProbe.ExecuteAsync(await svc.AcceptAsync(Actor(TestDb.UserB), id, default))).Status);
+        Assert.False(t.Db.Memberships.Any(m => m.UserId == TestDb.UserB));
+    }
+
     // ---------- AT-UC31 ----------
 
     [Fact]

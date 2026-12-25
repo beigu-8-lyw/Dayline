@@ -3,14 +3,14 @@
  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
  FontFamily="Microsoft YaHei UI" FontSize="14">
  <StackPanel Margin="18">
-  <TextBlock Text="日程提醒" FontWeight="Bold" FontSize="20"/>
-  <TextBlock Text="到期提醒由 UC45 原子领取，按提醒标识本地去重后弹出 Windows 通知。" TextWrapping="Wrap" Foreground="#52627A" Margin="0,4,0,8"/>
+
+  <TextBlock Text="登录期间每 30 秒检查一次。系统通知不可用时，提醒会显示在这里。" TextWrapping="Wrap" Foreground="#52627A" Margin="0,4,0,8"/>
   <WrapPanel>
    <Button Name="Check" Click="CheckNow" Padding="10,6" Content="检查到期提醒"/>
    <Button Name="ShowDetail" Click="OpenSelectedDetail" Padding="10,6" Content="打开日程详情"/>
   </WrapPanel>
   <TextBlock Name="Status" Margin="0,8" Foreground="#30529A" TextWrapping="Wrap"/>
-  <TextBlock Text="应用内提示条（系统通知不可用时的降级）" FontWeight="SemiBold" Margin="0,14,0,4"/>
+  <TextBlock Text="应用内提醒" FontWeight="SemiBold" Margin="0,14,0,4"/>
   <ListBox Name="Banners" MinHeight="90" BorderThickness="1">
    <ListBox.ItemTemplate>
     <DataTemplate>
@@ -21,7 +21,7 @@
     </DataTemplate>
    </ListBox.ItemTemplate>
   </ListBox>
-  <TextBlock Text="通知留痕" FontWeight="SemiBold" Margin="0,14,0,4"/>
+  <TextBlock Text="通知记录" FontWeight="SemiBold" Margin="0,14,0,4"/>
   <ListBox Name="Records" MinHeight="90" BorderThickness="1"/>
   <TextBlock Name="Notice" TextWrapping="Wrap" Foreground="#A43434" Margin="0,6"/>
  </StackPanel>

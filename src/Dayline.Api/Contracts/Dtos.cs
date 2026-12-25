@@ -19,6 +19,7 @@ public sealed class PatchPersonalScheduleRequest
     public DateTimeOffset? EndAt { get; set; }
     public string? Description { get; set; }
     public Guid? CategoryId { get; set; }
+    public bool ClearCategory { get; set; }
 }
 
 public sealed record CompletionRequest(bool Completed);

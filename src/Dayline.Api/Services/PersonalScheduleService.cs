@@ -80,7 +80,8 @@ public sealed class PersonalScheduleService
         var end = req.EndAt?.UtcDateTime ?? s.EndAt;
         if (!ScheduleRules.IsValidRange(start, end)) return ApiErrors.Validation("结束时间必须晚于开始时间。", "endAt");
 
-        if (req.CategoryId is not null)
+        if (req.ClearCategory) s.CategoryId = null;
+        else if (req.CategoryId is not null)
         {
             var owns = await _db.ScheduleCategories.AnyAsync(c => c.Id == req.CategoryId && c.OwnerId == actor.UserId, ct);
             if (!owns) return ApiErrors.NotFound("分类不存在或无权访问。");

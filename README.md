@@ -2,6 +2,77 @@
 
 2026 年秋季《软件工程课程设计》项目仓库。
 
+## 从源码编译并运行 Windows 客户端
+
+客户端使用 WPF 和 .NET 8。只编译客户端需要 Windows 10 2004（内部版本 19041）或更高版本、.NET 8 SDK 和可访问 NuGet 的网络。连接已有服务器时，客户端电脑无需安装 Docker 或 SQL Server。
+
+### 1. 获取源码并编译
+
+在 Windows PowerShell 中运行以下命令。已有源码时，直接在包含 `Dayline.sln` 的仓库根目录打开 PowerShell，跳过前两行。
+
+```powershell
+git clone https://github.com/beigu-8-lyw/Dayline.git
+cd Dayline
+dotnet --list-sdks
+dotnet restore .\src\Dayline.Client\Dayline.Client.csproj
+dotnet build .\src\Dayline.Client\Dayline.Client.csproj -c Debug --no-restore
+```
+
+看到“已成功生成”后，客户端程序位于 `src\Dayline.Client\bin\Debug\net8.0-windows10.0.19041.0\Dayline.Client.exe`。如果 `dotnet --list-sdks` 没有输出，请安装 .NET 8 SDK 并重新打开 PowerShell。
+
+### 2. 选择后端
+
+**已有 HTTPS 服务器**时，把下面的示例域名替换为实际地址。只填写服务根地址，不加 `/api/v1`。设置后直接进入第 3 步。
+
+```powershell
+$env:DAYLINE_API_URL = 'https://api.example.org'
+```
+
+**在本机运行后端**时，另开一个 PowerShell，在仓库根目录执行以下命令。此方式需要 SQL Server Express LocalDB。首次运行时确认信任本机开发证书。示例使用独立开发库 `DaylineDev`，初始化命令会创建数据库或应用待执行的迁移。
+
+```powershell
+sqllocaldb start MSSQLLocalDB
+dotnet dev-certs https --trust
+$env:ConnectionStrings__Dayline = 'Server=(localdb)\MSSQLLocalDB;Database=DaylineDev;Trusted_Connection=True;TrustServerCertificate=True'
+dotnet run --project .\src\Dayline.Api -- --initialize-database
+dotnet run --project .\src\Dayline.Api --no-build -- --urls https://localhost:7043
+```
+
+保持后端窗口运行。回到编译客户端的 PowerShell，设置本机地址。
+
+```powershell
+$env:DAYLINE_API_URL = 'https://localhost:7043'
+```
+
+### 3. 验证连接并启动
+
+在设置了 `DAYLINE_API_URL` 的同一窗口执行。健康检查应返回 `status` 为 `ok`。客户端启动后可注册新账号或登录已有账号，登录成功后进入「今天」。
+
+```powershell
+Invoke-RestMethod "$env:DAYLINE_API_URL/health"
+dotnet run --project .\src\Dayline.Client\Dayline.Client.csproj -c Debug --no-build
+```
+
+也可以从该窗口直接运行编译生成的 EXE。修改源码后，先关闭旧客户端，再重新执行第 1 步的构建命令，或去掉 `dotnet run` 的 `--no-build` 参数。
+
+```powershell
+.\src\Dayline.Client\bin\Debug\net8.0-windows10.0.19041.0\Dayline.Client.exe
+```
+
+如需以后双击 EXE 也能使用同一服务地址，在已设置地址的窗口执行下方命令，随后重新启动客户端和开发工具。未配置时默认连接 `https://localhost:7043`。
+
+```powershell
+[Environment]::SetEnvironmentVariable('DAYLINE_API_URL', $env:DAYLINE_API_URL, 'User')
+```
+
+### 常见问题
+
+- **构建提示 MSB3021 或 MSB3027**。先关闭正在使用该输出目录的 Dayline 客户端，再重新编译。
+- **连接失败或证书错误**。先确认上述健康检查能通过。下方 Docker Compose 默认提供的 `http://127.0.0.1:8000` 只用于本机接口测试，正式客户端要求可信的 HTTPS 地址。
+- **只想体验示例数据**。在仓库根目录运行 `dotnet run --project .\demo`。演示程序使用临时内存数据，关闭后清空。
+
+更多功能说明、发布命令和测试步骤见 [Windows 客户端使用与验证指南](docs/08-deploy/windows-client.md)。
+
 ## 用 Docker Compose 启动服务器
 
 部署到 Ubuntu 云服务器时，请使用[课程演示服务器部署指南](docs/08-deploy/README.md)。服务器脚本使用独立的 `.env.server` 和 `docker-compose.server.yml`，负责数据库备份、迁移、应用账户、Nginx 和 HTTPS。下方命令用于本地开发测试，请勿在同一 Compose 项目中混用。

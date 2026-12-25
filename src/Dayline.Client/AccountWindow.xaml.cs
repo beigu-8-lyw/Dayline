@@ -11,30 +11,69 @@ public partial class AccountWindow : Window
     private readonly DaylineApiClient _api;
     private LoginSession? _session;
     private bool _register;
+    private MainWindow? workspace;
+    private SessionStore? store;
+    private Uri server = null!;
 
-    public AccountWindow()
+    private readonly Dayline.Notifications.IReminderNotificationPresenter? presenter;
+    internal event Action<MainWindow>? WorkspaceCreated;
+    public AccountWindow() : this(null, null) { }
+
+    internal AccountWindow(Uri? localDemo, Dayline.Notifications.IReminderNotificationPresenter? demoPresenter)
     {
+        presenter = demoPresenter;
         InitializeComponent();
-        var url = Environment.GetEnvironmentVariable("DAYLINE_API_URL") ?? "https://localhost:7043";
-        if (!Uri.TryCreate(url, UriKind.Absolute, out var address) || address.Scheme != Uri.UriSchemeHttps)
+        var url = localDemo?.AbsoluteUri ?? Environment.GetEnvironmentVariable("DAYLINE_API_URL") ?? "https://42.192.204.142";
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var address) ||
+            (address.Scheme != Uri.UriSchemeHttps &&
+             !(localDemo != null && address.IsLoopback && address.Scheme == Uri.UriSchemeHttp)))
         {
             Forms.IsEnabled = false;
             Notice.Text = "请将 DAYLINE_API_URL 设置为有效的 HTTPS 地址。";
             _api = null!;
             return;
         }
+        server = address;
+        store = new SessionStore(server);
         var http = new HttpClient { BaseAddress = address, Timeout = TimeSpan.FromSeconds(20) };
         Closed += (_, _) => http.Dispose();
         _api = new DaylineApiClient(http);
         Zone.ItemsSource = TimeZoneInfo.GetSystemTimeZones()
             .Select(z => TimeZoneInfo.TryConvertWindowsIdToIanaId(z.Id, out var id) ? id : z.Id)
             .Distinct().Order().ToArray();
+        if (store.Read() is LoginSession saved)
+        {
+            Remember.IsChecked = true;
+            Loaded += Restore;
+            async void Restore(object sender, RoutedEventArgs args)
+            {
+                Loaded -= Restore;
+                await RunAsync(async () =>
+                {
+                    _session = saved;
+                    var user = await _api.GetProfileAsync(saved.SessionToken);
+                    Enter(saved with { User = user });
+                });
+            }
+        }
+        Closing += (_, args) =>
+        {
+            if (workspace == null) return;
+            args.Cancel = true;
+            ReturnToWorkspace();
+        };
     }
 
     private void ToggleMode(object sender, RoutedEventArgs e) => ShowLogin(!_register);
 
     private void ShowLogin(bool register)
     {
+        var previous = workspace;
+        workspace = null;
+        Show();
+        previous?.Close();
+        store?.Write(null);
+        if (previous != null) Remember.IsChecked = false;
         _session = null;
         _register = register;
         Secret.Clear();
@@ -78,9 +117,52 @@ public partial class AccountWindow : Window
         var request = _api.AuthenticateAsync(_register, Username.Text, Secret.Password);
         Secret.Clear();
         _session = await request;
-        Display(_session.User);
-        Devices.ItemsSource = await _api.GetDevicesAsync(_session.SessionToken);
+        Enter(_session);
     });
+
+    private void Enter(LoginSession session)
+    {
+        _session = session;
+        Display(session.User);
+        var client = new HttpClient(new SessionHandler(() => Dispatcher.InvokeAsync(() =>
+        {
+            if (_session?.SessionToken != session.SessionToken) return;
+            ShowLogin(false);
+            Notice.Text = "登录已过期，请重新登录。";
+        }))) { BaseAddress = server, Timeout = TimeSpan.FromSeconds(20) };
+        client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", session.SessionToken);
+        var shell = new MainWindow(client, session.User, presenter);
+        WorkspaceCreated?.Invoke(shell);
+        workspace = shell;
+        shell.AccountRequested += async () =>
+        {
+            shell.IsEnabled = false;
+            Show();
+            Activate();
+            await RunAsync(async () => Devices.ItemsSource = await _api.GetDevicesAsync(session.SessionToken));
+        };
+        shell.Closed += (_, _) =>
+        {
+            if (workspace != shell) return;
+            workspace = null;
+            Close();
+        };
+        if (store?.Write(Remember.IsChecked == true ? session : null) == false)
+            MessageBox.Show("无法写入本地会话文件，请检查用户目录权限。", "Dayline");
+        shell.Show();
+        Hide();
+    }
+
+    private void Back(object sender, RoutedEventArgs e) => ReturnToWorkspace();
+
+    private void ReturnToWorkspace()
+    {
+        if (workspace == null) return;
+        Hide();
+        workspace.IsEnabled = true;
+        workspace.Activate();
+        workspace.ChangeZone(_session!.User.TimeZone);
+    }
 
     private async void Save(object sender, RoutedEventArgs e) => await RunAsync(async () =>
     {

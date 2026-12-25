@@ -18,8 +18,10 @@ public partial class SharedScheduleEditor : UserControl
         IsEnabled = false;
     }
 
-    public async Task ConnectAsync(HttpClient http, Guid scheduleId)
+    private TimeZoneInfo zone = TimeZoneInfo.Local;
+    public async Task ConnectAsync(HttpClient http, Guid scheduleId, TimeZoneInfo? displayZone = null)
     {
+        zone = displayZone ?? TimeZoneInfo.Local;
         api = new TaskApi(http);
         path = $"shared-schedules/{scheduleId}";
         row = null;
@@ -79,6 +81,6 @@ public partial class SharedScheduleEditor : UserControl
         }
     }
 
-    private static string Format(DateTime utc) => DateTime.SpecifyKind(utc, DateTimeKind.Utc)
-        .ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss zzz");
+    private string Format(DateTime utc) => TimeZoneInfo.ConvertTime(
+        new DateTimeOffset(DateTime.SpecifyKind(utc, DateTimeKind.Utc)), zone).ToString("yyyy-MM-dd HH:mm:ss zzz");
 }

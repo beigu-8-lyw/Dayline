@@ -20,6 +20,21 @@ public class PersonalScheduleServiceTests
     }
 
     [Fact]
+    public async Task 编辑日程可显式清除分类()
+    {
+        var (svc, t, _) = New();
+        using var db = t;
+        var user = Actor(TestDb.UserA);
+        await svc.CreateAsync(user, new("会议", T0, T0.AddHours(1), null, null), default);
+        var item = t.Db.PersonalSchedules.Single();
+        item.CategoryId = Guid.NewGuid();
+        await svc.PatchAsync(user, item.Id, new() { Title = "周会" }, "\"1\"", default);
+        Assert.NotNull(item.CategoryId);
+        await svc.PatchAsync(user, item.Id, new() { ClearCategory = true }, "\"2\"", default);
+        Assert.Null(item.CategoryId);
+    }
+
+    [Fact]
     public async Task 创建合法时段返回201并带ETag()
     {
         var (svc, t, _) = New();

@@ -87,6 +87,13 @@ public static class ScheduleRoutes
         });
 
         // ---------- 日程提醒（UC44–UC46） ----------
+        app.MapGet("/api/v1/personal-schedules/{id:guid}/reminders", async (HttpContext http, ReminderService svc,
+            Guid id, CancellationToken ct) =>
+        {
+            var actor = http.GetActor();
+            return actor is null ? ApiErrors.Unauthenticated() : await svc.PendingAsync(actor, id, ct);
+        });
+
         app.MapPost("/api/v1/personal-schedules/{id:guid}/reminders", async (HttpContext http, ReminderService svc,
             Guid id, CreateReminderRequest req, CancellationToken ct) =>
         {

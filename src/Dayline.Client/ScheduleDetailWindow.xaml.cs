@@ -11,11 +11,14 @@ public partial class ScheduleDetailWindow : Window
     private readonly HttpClient? _http;
     private readonly Guid _scheduleId;
 
-    public ScheduleDetailWindow(Guid scheduleId, HttpClient? http = null)
+    private readonly TimeZoneInfo zone;
+
+    public ScheduleDetailWindow(Guid scheduleId, HttpClient? http = null, TimeZoneInfo? displayZone = null)
     {
         InitializeComponent();
         _scheduleId = scheduleId;
         _http = http;
+        zone = displayZone ?? TimeZoneInfo.Local;
         Loaded += async (_, _) => await LoadAsync();
     }
 
@@ -28,8 +31,10 @@ public partial class ScheduleDetailWindow : Window
         {
             var dto = await _http.GetFromJsonAsync<JsonElement>($"/api/v1/personal-schedules/{_scheduleId}");
             var title = dto.GetProperty("title").GetString() ?? "";
-            var start = dto.GetProperty("startAt").GetDateTime().ToLocalTime();
-            var end = dto.GetProperty("endAt").GetDateTime().ToLocalTime();
+            DateTime Local(string field) => TimeZoneInfo.ConvertTimeFromUtc(
+                DateTime.SpecifyKind(dto.GetProperty(field).GetDateTime(), DateTimeKind.Utc), zone);
+            var start = Local("startAt");
+            var end = Local("endAt");
             var completed = dto.TryGetProperty("completedAt", out var c) && c.ValueKind != JsonValueKind.Null;
             TitleText.Text = title;
             TimeText.Text = $"{start:yyyy-MM-dd HH:mm} – {end:yyyy-MM-dd HH:mm}";
