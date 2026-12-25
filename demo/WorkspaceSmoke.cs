@@ -39,7 +39,7 @@ internal static class WorkspaceSmoke
         await shell.Ready;
         if (shell.Message.Text.Length > 0 || shell.Caption.Text != "今天")
             throw new InvalidOperationException("工作区启动失败 " + shell.Message.Text);
-        foreach (var page in new[] { "收件箱", "随时", "即将到来", "某天", "搜索", "共享项目", "提醒中心", "日历" })
+        foreach (var page in new[] { "收件箱", "随时", "即将到来", "截止", "某天", "搜索", "共享项目", "提醒中心", "日历" })
         {
             await shell.Navigate(page);
             if (!shell.Caption.Text.StartsWith(page, StringComparison.Ordinal) || shell.Body.Children.Count == 0)
@@ -76,6 +76,14 @@ internal static class WorkspaceSmoke
         for (int i = 0; i < 400 && shell.IsWorking; i++) await Task.Delay(25);
         if (shell.Caption.Text != "即将到来")
             throw new InvalidOperationException("搜索快捷词「明天」未跳转即将到来：" + shell.Caption.Text);
+
+        // UC26：截止视图来自 GET /api/v1/views/deadlines（有截止日期的未完成任务）
+        await shell.Navigate("截止");
+        shell.UpdateLayout();
+        if (shell.Caption.Text != "截止" || shell.Message.Text.Length > 0)
+            throw new InvalidOperationException("截止视图未加载 " + shell.Message.Text);
+        if (!Find<TextBlock>(shell.Body).Any(t => t.Text.Contains("确认演示时间")))
+            throw new InvalidOperationException("截止视图缺少有截止日期的任务");
 
         await shell.Navigate("项目", host.Project);
         shell.UpdateLayout();

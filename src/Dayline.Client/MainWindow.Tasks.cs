@@ -1,4 +1,5 @@
 using System.Net.Http;
+using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -9,8 +10,55 @@ public partial class MainWindow
 {
     private Guid? tag;
 
+    private sealed record SmartViewSnapshot(Guid[] TaskIds, int OverdueCount, int DueSoonCount, int InboxCount);
+
+    private static readonly (string Name, string Path)[] SmartViewList =
+    {
+        ("今天", "today"), ("即将到来", "upcoming"), ("截止", "deadlines"), ("收件箱", "inbox"),
+        ("随时", "anytime"), ("某天", "someday"), ("日志簿", "logbook")
+    };
+
+    private Dictionary<string, SmartViewSnapshot> viewSnapshots = new();
+
+    /// <summary>UC25/UC26/UC30：客户端智能视图改由服务端 GET /api/v1/views/{view} 计算。</summary>
+    private async Task<Dictionary<string, SmartViewSnapshot>> LoadSmartViews()
+    {
+        var calls = SmartViewList.Select(async v => (v.Name, Json: await api.Read<JsonElement>("views/" + v.Path)));
+        var results = await Task.WhenAll(calls);
+        return results.ToDictionary(r => r.Name, r => ParseSmartView(r.Json));
+    }
+
+    private static SmartViewSnapshot ParseSmartView(JsonElement json)
+    {
+        var ids = new List<Guid>();
+        if (json.TryGetProperty("tasks", out var tasks) && tasks.ValueKind == JsonValueKind.Array)
+            ids.AddRange(tasks.EnumerateArray().Select(t => t.GetProperty("id").GetGuid()));
+        if (json.TryGetProperty("items", out var items) && items.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var i in items.EnumerateArray())
+            {
+                if (i.TryGetProperty("type", out var ty) && ty.GetString() != "task") continue; // logbook 的项目条目
+                ids.Add(i.GetProperty("id").GetGuid());
+            }
+        }
+        if (json.TryGetProperty("buckets", out var buckets) && buckets.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var b in buckets.EnumerateArray())
+            foreach (var i in b.GetProperty("items").EnumerateArray())
+            {
+                if (i.TryGetProperty("type", out _)) continue;      // recurrence-preview
+                if (i.TryGetProperty("startAt", out _)) continue;   // 个人日程
+                ids.Add(i.GetProperty("id").GetGuid());
+            }
+        }
+        int Int(string name) => json.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number ? v.GetInt32() : 0;
+        return new SmartViewSnapshot(ids.Distinct().ToArray(), Int("overdueCount"), Int("dueSoonCount"), Int("inboxCount"));
+    }
+
     private IEnumerable<TaskRow> Filter(string view)
     {
+        if (viewSnapshots.TryGetValue(view, out var snapshot))
+            return tasks.Where(t => snapshot.TaskIds.Contains(t.Id));
         var today = DateOnly.FromDateTime(Today);
         return tasks.Where(t => view switch
         {
@@ -97,6 +145,14 @@ public partial class MainWindow
             foreach (var g in rows.GroupBy(t => t.PlannedDate > today && !(t.DueDate > today && t.DueDate < t.PlannedDate)
                          ? t.PlannedDate : t.DueDate).OrderBy(g => g.Key))
                 Group($"{g.Key:M月d日 dddd}", g);
+        }
+        else if (page == "截止")
+        {
+            var today = DateOnly.FromDateTime(Today);
+            var overdue = rows.Where(t => t.DueDate < today).OrderBy(t => t.DueDate).ToArray();
+            if (overdue.Length > 0) Group($"已逾期（{overdue.Length}）", overdue);
+            var upcomingDue = rows.Where(t => t.DueDate >= today).OrderBy(t => t.DueDate).ToArray();
+            if (upcomingDue.Length > 0) Group($"即将到期（{upcomingDue.Length}）", upcomingDue);
         }
         else if (page == "日志簿")
         {
@@ -185,16 +241,7 @@ public partial class MainWindow
         if (result.Kind == "SHORTCUT")
         {
             if (result.TargetView == "upcoming") { await Navigate("即将到来"); return; }
-            if (result.TargetView == "deadlines")
-            {
-                var due = tasks.Where(t => t.CompletedAt == null && t.DueDate != null)
-                    .OrderBy(t => t.DueDate).ThenBy(t => t.PlannedDate).ToArray();
-                Subtitle.Text = $"截止日期    ·    {due.Length} 项";
-                Section("截止日期");
-                if (due.Length == 0) Line(Text("没有带截止日期的未完成任务", "#808995"));
-                foreach (var item in due) TaskLine(item, labels);
-                return;
-            }
+            if (result.TargetView == "deadlines") { await Navigate("截止"); return; }
             if (result.TargetView == "recurring")
             {
                 var hits = result.Items ?? [];
