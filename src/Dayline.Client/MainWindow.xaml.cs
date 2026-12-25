@@ -122,7 +122,7 @@ public partial class MainWindow : Window
         row.Children.Add(NavIcon(glyph, color));
         if (name == "今天" && id == null)
         {
-            var overdue = Filter(name).Count(t => t.DueDate < DateOnly.FromDateTime(Today));
+            var overdue = viewSnapshots.TryGetValue("今天", out var snap) ? snap.OverdueCount : 0;
             if (overdue > 0)
             {
                 var badge = new Border { Background = Ink("#FF4770"), CornerRadius = new CornerRadius(10),
@@ -169,6 +169,7 @@ public partial class MainWindow : Window
         await Task.WhenAll(fetched, projects);
         index = await projects;
         tasks = (await fetched).Items;
+        viewSnapshots = await LoadSmartViews();
         if (project != null && !index.Projects.Any(p => p.Id == project && p.Status == "ACTIVE"))
         { project = null; page = "今天"; }
         Side.Children.Clear();
@@ -178,8 +179,9 @@ public partial class MainWindow : Window
         ProgressRing.Visibility = Visibility.Collapsed;
         foreach (var (name, glyph, color) in new[] {
             ("收件箱","\uE8B7","#419EFF"),("今天","\uE735","#FFBB00"),("即将到来","\uE787","#FC5278"),
+            ("截止","\uE8A5","#D05A6E"),
             ("随时","\uE81E","#20AB99"),("某天","\uE7B8","#9EB962"),("日志簿","\uE73E","#3DB477") })
-            Nav(name, glyph, color, Filter(name).Count());
+            Nav(name, glyph, color, viewSnapshots.TryGetValue(name, out var snap) ? snap.TaskIds.Length : Filter(name).Count());
         Side.Children.Add(new Border { Height = 18 });
         Nav("日历","\uE787","#FB5672");
         Nav("共享项目","\uE716","#687DE3");
