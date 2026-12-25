@@ -11,6 +11,20 @@ using Dayline.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
+if (args.Contains("--probe"))
+{
+    using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(4) };
+    try
+    {
+        using var response = await client.GetAsync("http://127.0.0.1:8080/health");
+        Environment.ExitCode = response.IsSuccessStatusCode ? 0 : 1;
+    }
+    catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException)
+    {
+        Environment.ExitCode = 1;
+    }
+    return;
+}
 
 builder.Services.AddDbContext<DaylineDbContext>(o =>
     o.UseSqlServer(builder.Configuration.GetConnectionString("Dayline")
@@ -48,6 +62,19 @@ if (args.Contains("--initialize-database"))
     return;
 }
 
+if (builder.Configuration["TrustedProxy"] is { Length: > 0 } proxy)
+{
+    var options = new ForwardedHeadersOptions
+    {
+        ForwardedHeaders = Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedFor
+            | Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedProto,
+        ForwardLimit = 1
+    };
+    options.KnownNetworks.Clear();
+    options.KnownProxies.Clear();
+    options.KnownProxies.Add(System.Net.IPAddress.Parse(proxy));
+    app.UseForwardedHeaders(options);
+}
 app.UseRouting();
 app.UseRateLimiter();
 app.UseMiddleware<ActorContextMiddleware>();
@@ -89,7 +116,10 @@ app.MapSharedProjects();
 // ---------- 共享项目日程（UC34–UC39） ----------
 app.MapSharedSchedules();
 
-app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
+app.MapGet("/health", async (DaylineDbContext db, CancellationToken ct) =>
+    await db.Database.CanConnectAsync(ct)
+        ? Results.Ok(new { status = "ok" })
+        : Results.StatusCode(StatusCodes.Status503ServiceUnavailable));
 
 app.Run();
 

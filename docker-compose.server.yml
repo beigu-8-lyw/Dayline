@@ -1,0 +1,54 @@
+x-logs: &logs
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  db:
+    extends:
+      file: docker-compose.yml
+      service: db
+    logging: *logs
+
+  migrate:
+    extends:
+      file: docker-compose.yml
+      service: api
+    profiles: [setup]
+    image: dayline-api:server
+    entrypoint: ["dotnet", "Dayline.Api.dll"]
+    command: ["--initialize-database"]
+    restart: "no"
+
+  api:
+    image: dayline-api:server
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_HTTP_PORTS: "8080"
+      TrustedProxy: 172.29.184.1
+      ConnectionStrings__Dayline: 'Server=db,1433;Database=Dayline;User ID=dayline_app;Password="${DAYLINE_DB_PASSWORD:?Missing DAYLINE_DB_PASSWORD}";Encrypt=True;TrustServerCertificate=True'
+    ports:
+      - "127.0.0.1:${APP_PORT:-8000}:8080"
+    healthcheck:
+      test: ["CMD", "dotnet", "Dayline.Api.dll", "--probe"]
+      interval: 30s
+      timeout: 8s
+      start_period: 15s
+      retries: 3
+    restart: unless-stopped
+    logging: *logs
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 172.29.184.0/24
+          gateway: 172.29.184.1
+
+volumes:
+  sql-data:
