@@ -85,6 +85,7 @@ dotnet test tests/Dayline.Tests/Dayline.Tests.csproj
 | UC46 Windows 通知 | `Dayline.Notifications.ReminderToastDispatcher`（领取 → 按 reminderId 去重 → 调 presenter → 留痕）；`WindowsToastNotificationService` 调 Windows Toast；不可用时降级 `InAppBannerQueue` |
 | §7.4 UC27 全局搜索 | `SearchService`：`GET /api/v1/search?q=` — 快捷词（明天 / 截止日期 / 重复）+ 本人项目/分组/任务/标签子串匹配（跨账号零泄露、已删除任务不出现） |
 | §7.3 UC28 日期解析 | `NaturalDateParser`（`Dayline.Domain.Services`）：中英文相对日/周/月偏移、序数星期、显式日期；歧义 AMBIGUOUS、无法识别 UNRECOGNIZED；`POST /api/v1/dates/parse`（只读） |
+| §7.2 UC25/26/30 智能视图 | `SmartViewService`：`GET /api/v1/views/{view}` — today / upcoming / deadlines / inbox / anytime / someday / logbook；today 含 overdueCount、dueSoonCount（K=3）、inboxCount；upcoming 默认 14 天分桶 |
 
 ## UC46 说明
 
@@ -97,7 +98,7 @@ dotnet test tests/Dayline.Tests/Dayline.Tests.csproj
 ## 尚未完成（依赖其他成员或后续迭代）
 
 - 成员管理构件（`Membership` 目前仅为只读投影）
-- 七大智能视图（today / upcoming / deadlines / inbox / anytime / someday / logbook）尚未有独立 `/views/*` 端点；客户端目前从 `GET /tasks` 拉取后本地筛选
+- 客户端目前仍从 `GET /tasks` 拉取后本地筛选智能视图（服务端 `GET /api/v1/views/{view}` 已可用，尚未接入客户端）
 - 客户端搜索仍是本地标题/备注过滤，未接入 `GET /api/v1/search`；日期输入未接入 `POST /api/v1/dates/parse`
 - B 已提供任务和共享维护控件及独立演示，正式主窗口和个人日程 XAML 尚待集成
 

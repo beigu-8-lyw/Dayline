@@ -52,6 +52,7 @@ builder.Services.AddScoped<SharedScheduleService>();
 builder.Services.AddScoped<SharedProjectService>();
 builder.Services.AddScoped<SearchService>();
 builder.Services.AddScoped<DateParseService>();
+builder.Services.AddScoped<SmartViewService>();
 
 var app = builder.Build();
 
@@ -112,6 +113,7 @@ accounts.MapDelete("/sessions/{id:guid}", async (Guid id, HttpContext http, Acco
 
 app.MapPersonalSchedules();
 app.MapSearchAndDates();
+app.MapSmartViews();
 
 // ---------- 共享项目与成员邀请（UC31–UC33） ----------
 app.MapSharedProjects();
