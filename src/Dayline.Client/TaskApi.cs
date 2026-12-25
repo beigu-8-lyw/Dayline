@@ -71,3 +71,7 @@ public record HeadingRow(Guid Id, string Title, int SortOrder, bool Archived, lo
 public record ProjectTask(Guid Id, string Title, Guid? HeadingId, DateTime? CompletedAt);
 public record ProjectDetail(ProjectRow Project, HeadingRow[] Headings, ProjectTask[] Tasks,
     int Total, int Completed, double? Progress);
+
+
+public record SearchHit(string Type, Guid Id, string Title, string Subtitle, Guid? ProjectId);
+public record SearchResponse(string Kind, string? TargetView, string? AnchorDate, SearchHit[]? Items);

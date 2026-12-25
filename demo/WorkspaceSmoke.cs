@@ -62,6 +62,21 @@ internal static class WorkspaceSmoke
             if (name.Contains("变更") || name.Contains("权限"))
                 await api.Send<object>(HttpMethod.Put, $"tasks/{task.Id}/completion", new { completed = true });
         }
+        // UC27：搜索页接入 /api/v1/search（本人任务命中 + 快捷词「明天」跳转）
+        await shell.Navigate("搜索");
+        var searchField = Find<TextBox>(shell.Body).First();
+        searchField.Text = "演示";
+        Find<Button>(shell.Body).First(b => b.Content as string == "搜索").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        for (int i = 0; i < 400 && shell.IsWorking; i++) await Task.Delay(25);
+        if (shell.Message.Text.Length > 0 || !Find<TextBlock>(shell.Body).Any(t => t.Text.Contains("准备演示材料")))
+            throw new InvalidOperationException("搜索未返回本人任务 " + shell.Message.Text);
+        await shell.Navigate("搜索");
+        Find<TextBox>(shell.Body).First().Text = "明天";
+        Find<Button>(shell.Body).First(b => b.Content as string == "搜索").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        for (int i = 0; i < 400 && shell.IsWorking; i++) await Task.Delay(25);
+        if (shell.Caption.Text != "即将到来")
+            throw new InvalidOperationException("搜索快捷词「明天」未跳转即将到来：" + shell.Caption.Text);
+
         await shell.Navigate("项目", host.Project);
         shell.UpdateLayout();
         if (shell.Caption.Text != "软件工程") throw new InvalidOperationException("个人项目未加载");

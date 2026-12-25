@@ -15,8 +15,6 @@ public partial class MainWindow
         return tasks.Where(t => view switch
         {
             "项目" => t.ProjectId == project,
-            "搜索" => t.Title.Contains(query, StringComparison.CurrentCultureIgnoreCase)
-                || t.Note?.Contains(query, StringComparison.CurrentCultureIgnoreCase) == true,
             "日志簿" => t.CompletedAt != null,
             _ when t.CompletedAt != null => false,
             "某天" => t.IsSomeday,
@@ -30,18 +28,7 @@ public partial class MainWindow
 
     private async Task TaskPageView()
     {
-        if (page == "搜索")
-        {
-            Symbol.Text = "\uE721";
-            Symbol.Foreground = Ink("#1476EF");
-            Caption.Text = "搜索任务";
-            var field = new TextBox { Text = query, MinWidth = 280, ToolTip = "搜索标题或备注" };
-            async Task Search() { query = field.Text.Trim(); tag = null; await Render(); }
-            field.KeyDown += async (_, args) => { if (args.Key == Key.Enter) await Run(Search); };
-            Line(field, ActionButton("搜索", Search));
-            field.Focus();
-            field.CaretIndex = query.Length;
-        }
+        if (page == "搜索") { await SearchPageView(); return; }
         var rows = Filter(page).ToArray();
         var labels = (await api.Read<TaskPage<TagRow>>("tags")).Items;
         var available = labels.Where(l => rows.Any(r => r.Tags.Contains(l.Id))).ToArray();
@@ -166,6 +153,74 @@ public partial class MainWindow
         open.ToolTip = item.Note;
         row.Children.Add(open);
         Body.Children.Add(row);
+    }
+
+
+    private static string HitLabel(string type) => type switch
+    {
+        "task" => "任务", "project" => "项目", "heading" => "分组", "tag" => "标签", _ => type
+    };
+
+    /// <summary>UC27：搜索页接入服务端 GET /api/v1/search（快捷词路由 + 本人资源命中）。</summary>
+    private async Task SearchPageView()
+    {
+        Symbol.Text = "\uE721";
+        Symbol.Foreground = Ink("#1476EF");
+        Caption.Text = "搜索任务";
+        var field = new TextBox { Text = query, MinWidth = 280, ToolTip = "搜索标题、备注、项目与标签；支持「明天」「截止日期」「重复」" };
+        async Task Search() { query = field.Text.Trim(); tag = null; await Render(); }
+        field.KeyDown += async (_, args) => { if (args.Key == Key.Enter) await Run(Search); };
+        Line(field, ActionButton("搜索", Search));
+        field.Focus();
+        field.CaretIndex = query.Length;
+        if (query.Length == 0)
+        {
+            Line(Text("输入关键词搜索本人任务、项目、分组与标签；「明天」「截止日期」「重复」可直达对应视图。", "#808995"));
+            return;
+        }
+
+        var result = await api.Read<SearchResponse>("search?q=" + Uri.EscapeDataString(query));
+        var labels = (await api.Read<TaskPage<TagRow>>("tags")).Items;
+
+        if (result.Kind == "SHORTCUT")
+        {
+            if (result.TargetView == "upcoming") { await Navigate("即将到来"); return; }
+            if (result.TargetView == "deadlines")
+            {
+                var due = tasks.Where(t => t.CompletedAt == null && t.DueDate != null)
+                    .OrderBy(t => t.DueDate).ThenBy(t => t.PlannedDate).ToArray();
+                Subtitle.Text = $"截止日期    ·    {due.Length} 项";
+                Section("截止日期");
+                if (due.Length == 0) Line(Text("没有带截止日期的未完成任务", "#808995"));
+                foreach (var item in due) TaskLine(item, labels);
+                return;
+            }
+            if (result.TargetView == "recurring")
+            {
+                var hits = result.Items ?? [];
+                var rows = hits.Select(h => tasks.FirstOrDefault(t => t.Id == h.Id))
+                    .Where(t => t != null).Cast<TaskRow>().ToArray();
+                Subtitle.Text = $"重复任务    ·    {rows.Length} 项";
+                Section("重复任务");
+                if (rows.Length == 0) Line(Text("没有启用中的重复任务", "#808995"));
+                foreach (var item in rows) TaskLine(item, labels);
+                return;
+            }
+        }
+
+        var items = result.Items ?? [];
+        Subtitle.Text = $"搜索结果    ·    {items.Length} 项";
+        Section("搜索结果");
+        if (items.Length == 0) Line(Text("没有匹配的结果", "#808995"));
+        foreach (var hit in items)
+        {
+            if (hit.Type == "task" && tasks.FirstOrDefault(t => t.Id == hit.Id) is { } row)
+                TaskLine(row, labels);
+            else if (hit.Type == "project")
+                Line(ActionButton($"{hit.Title}（个人项目）", () => Navigate("项目", hit.Id)));
+            else
+                Line(Text($"{HitLabel(hit.Type)}  {hit.Title}", "#52627A"));
+        }
     }
 
     private async Task EditTask(TaskRow? item)
