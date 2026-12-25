@@ -1,8 +1,9 @@
 namespace Dayline.Domain.Entities;
 
 /// <summary>
-/// 共享项目成员（SRS 表 15 Membership）。属 A 的职责范围，
-/// 此处仅提供 C 的共享日程可见性判定所需的最小只读投影。
+/// 共享项目成员（SRS 表 15 Membership）。由 SharedProjectService 维护
+/// （创建项目写入 INITIATOR、接受邀请写入/复用 PARTICIPANT），
+/// 共享日程可见性判定通过 ScheduleAccessPolicy 只读引用。
 /// </summary>
 public class Membership : IVersioned
 {

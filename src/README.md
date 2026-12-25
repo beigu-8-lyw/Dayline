@@ -97,8 +97,17 @@ dotnet test tests/Dayline.Tests/Dayline.Tests.csproj
 
 ## 尚未完成（依赖其他成员或后续迭代）
 
-- 成员管理构件（`Membership` 目前仅为只读投影）
-- B 已提供任务和共享维护控件及独立演示，正式主窗口和个人日程 XAML 尚待集成
+- 真人访谈纪要（`docs/02-requirements/访谈纪要.md` 仍为空模板）
+- 设计评审单签署（`docs/04-design/评审单.md` 待评审）
+- 贡献度互评表（`docs/06-iteration/贡献度互评表.md` 模板待填写）
+- 07-ai 缺 A 的使用记录（`docs/07-ai/B-development.md`、`C-development.md` 已有）
+
+## 已完成（客户端整合）
+
+- 共享项目 / 成员邀请 / 共享日程编辑：`MainWindow.Teams.cs` 使用 `SharedScheduleEditor`
+- 任务工作区：`MainWindow.Tasks.cs` 使用 `TaskWorkspace`
+- 日程提醒：`MainWindow.xaml.cs` 使用 `ReminderCenterControl` / `ScheduleDetailWindow`
+- 个人日程编辑、分类与提醒：`MainWindow.Calendar.cs`
 
 ## 客户端接入（已完成）
 
