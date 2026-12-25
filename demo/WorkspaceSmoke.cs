@@ -94,6 +94,12 @@ internal static class WorkspaceSmoke
         var editor = new Window { Content = edit, ShowActivated = false, ShowInTaskbar = false,
             WindowStartupLocation = WindowStartupLocation.Manual, Left = -10000 };
         editor.Show();
+        // UC28：自然语言日期解析（两周后 → 今天 + 14 天）
+        edit.NaturalDate.Text = "两周后";
+        Find<Button>(edit).Single(b => b.Tag as string == "parseDate").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        for (int i = 0; i < 200 && !edit.IsEnabled; i++) await Task.Delay(25);
+        if (edit.Planned.SelectedDate?.Date != DateTime.Today.AddDays(14).Date)
+            throw new InvalidOperationException("自然语言日期未回填计划日期 " + edit.DateHint.Text);
         Find<Button>(edit).Single(b => b.Tag as string == "save").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         for (int i = 0; i < 200 && !edit.IsEnabled; i++) await Task.Delay(25);
         var saved = await api.Read<TaskPage<TaskRow>>($"tasks?projectId={host.Project}");
