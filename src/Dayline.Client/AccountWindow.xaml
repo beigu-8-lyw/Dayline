@@ -29,6 +29,7 @@
         <ScrollViewer VerticalScrollBarVisibility="Auto">
             <Border Background="White" CornerRadius="14" Padding="26">
                 <StackPanel x:Name="Forms">
+                    <Button x:Name="Offline" Content="仅在本机使用（免登录）" Click="OpenOffline" Margin="0,0,0,16"/>
                     <StackPanel x:Name="Credentials">
                         <TextBlock x:Name="Heading" Text="登录账户" FontSize="24" FontWeight="Bold" Margin="0,0,0,24"/>
                         <TextBlock Text="用户名"/>

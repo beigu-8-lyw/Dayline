@@ -43,16 +43,8 @@ builder.Services.AddRateLimiter(options =>
 builder.Services.AddSingleton(_ => PartitionedRateLimiter.Create<string, string>(name =>
     RateLimitPartition.GetFixedWindowLimiter(name, _ =>
         new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1) })));
-builder.Services.AddScoped<TaskService>();
-builder.Services.AddHostedService<RecurrenceWorker>();
-builder.Services.AddScoped<PersonalScheduleService>();
-builder.Services.AddScoped<ScheduleCategoryService>();
-builder.Services.AddScoped<ReminderService>();
 builder.Services.AddScoped<SharedScheduleService>();
 builder.Services.AddScoped<SharedProjectService>();
-builder.Services.AddScoped<SearchService>();
-builder.Services.AddScoped<DateParseService>();
-builder.Services.AddScoped<SmartViewService>();
 
 var app = builder.Build();
 
@@ -81,7 +73,6 @@ if (builder.Configuration["TrustedProxy"] is { Length: > 0 } proxy)
 app.UseRouting();
 app.UseRateLimiter();
 app.UseMiddleware<ActorContextMiddleware>();
-app.MapTasks();
 
 var accounts = app.MapGroup("/api/v1");
 accounts.AddEndpointFilter(async (ctx, next) =>
@@ -111,9 +102,6 @@ accounts.MapDelete("/sessions/current", async (HttpContext http, AccountService 
 accounts.MapDelete("/sessions/{id:guid}", async (Guid id, HttpContext http, AccountService svc, CancellationToken ct)
     => http.GetActor() is { } actor ? await svc.RevokeAsync(actor, id, ct) : ApiErrors.Unauthenticated());
 
-app.MapPersonalSchedules();
-app.MapSearchAndDates();
-app.MapSmartViews();
 
 // ---------- 共享项目与成员邀请（UC31–UC33） ----------
 app.MapSharedProjects();

@@ -1,3 +1,5 @@
+using System.IO;
+using Dayline.Local;
 using System.Net.Http;
 using System.Windows;
 using System.Windows.Controls;
@@ -18,6 +20,7 @@ internal static class WorkspaceSmoke
     public static async Task Run(DemoHost host)
     {
         using var client = host.Client(host.Owner);
+        await CheckOffline();
         await CheckAccount(client.BaseAddress!);
         var api = new TaskApi(client);
         var profile = new Profile(host.Owner, "测试用户", null, "Asia/Shanghai", null, 1);
@@ -115,6 +118,34 @@ internal static class WorkspaceSmoke
             throw new InvalidOperationException("任务未保存 " + edit.Feedback.Text);
         editor.Close();
         shell.Close();
+    }
+
+    private static async Task CheckOffline()
+    {
+        var directory = Directory.CreateTempSubdirectory();
+        try
+        {
+            var profile = new Profile(Guid.Empty, "本机用户", null, TimeZoneInfo.Local.Id, null, 1);
+            using var client = new HttpClient(new LocalWorkspace(Path.Combine(directory.FullName, "personal.db"),
+                profile.Id, profile.TimeZone)) { BaseAddress = new Uri("https://offline.invalid") };
+            var shell = new MainWindow(client, profile, new InAppOnlyPresenter(), offline: true)
+            {
+                ShowActivated = false, ShowInTaskbar = false,
+                WindowStartupLocation = WindowStartupLocation.Manual, Left = -10000
+            };
+            shell.Show();
+            try
+            {
+                await shell.Ready;
+                if (shell.Message.Text.Length > 0 || shell.Caption.Text != "今天" ||
+                    Find<Button>(shell.Side).Any(b => b.ToolTip as string == "共享项目"))
+                    throw new InvalidOperationException("离线工作区加载失败 " + shell.Message.Text);
+                await shell.Navigate("日历");
+                await SaveForm(shell, "＋ 新建日程", "离线日程");
+            }
+            finally { shell.Close(); }
+        }
+        finally { directory.Delete(true); }
     }
 
     private static async Task CheckAccount(Uri server)
