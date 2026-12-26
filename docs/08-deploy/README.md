@@ -12,9 +12,9 @@ Windows 客户端 ── HTTPS 443 ──► 宿主机 Nginx
 迁移任务 migrate ────────────────────────────────┘
 ```
 
-- 使用独立域名，如 `api.example.org`。全文示例请替换成自己的域名。在 DNS 添加 A 记录指向服务器公网 IPv4，先关闭 CDN 代理。模板只监听 IPv4，不要给该域名挂错误的 AAAA 记录。
+- 支持直接使用公网 IPv4，无需域名。也可使用独立域名，如 `api.example.org`。全文示例请替换成自己的域名。在 DNS 添加 A 记录指向服务器公网 IPv4，先关闭 CDN 代理。模板只监听 IPv4，不要给该域名挂错误的 AAAA 记录。
 - 云安全组和主机防火墙允许公网 TCP 80、443，SSH 仅允许管理地址。保留现有 SSH 会话，确认新连接正常后再收紧规则。无需开放 8000、8080、1433。
-- 预留 Nginx 站点文件 `/etc/nginx/conf.d/dayline.conf`、证书名（与域名相同）和续期钩子 `/etc/letsencrypt/renewal-hooks/deploy/dayline`。脚本管理这些路径，避免与已有站点混用。默认端口 8000 可改。
+- 预留 Nginx 站点文件 `/etc/nginx/conf.d/dayline.conf`、证书名（与 IP 或域名相同）和续期钩子 `/etc/letsencrypt/renewal-hooks/deploy/dayline`。脚本管理这些路径，避免与已有站点混用。默认端口 8000 可改。
 - 服务器使用固定 Compose 项目名 `dayline`。如果已有同名容器、卷、网络或旧版数据库，先备份并查阅[旧库升级说明](../../src/README.md)，不要直接在旧环境执行首次部署。不要混用根目录的本地启动命令。
 - 检查 `ip route` 和已有 Docker 网络，确保 `172.29.184.0/24` 空闲。如冲突，在 [服务器 Compose](../../docker-compose.server.yml) 中同步替换 subnet、gateway 和 TrustedProxy。默认信任宿主机网桥网关，Nginx 覆盖客户端传入的转发头，API 只读取一跳，用于登录限流。
 - 此方案假设宿主机和容器网络可信，数据库连接使用自签名证书。演示请用测试数据。若只供组员使用，可限制 443 的来源地址，保留 80 用于证书验证。
@@ -57,7 +57,7 @@ sudoedit .env.server
 
 | 键 | 如何填写 |
 | --- | --- |
-| DAYLINE_DOMAIN | 真实小写域名，如 api.example.org，省略协议、路径和端口 |
+| DAYLINE_DOMAIN | 公网 IPv4 或小写域名，如 42.192.204.142 或 api.example.org，省略协议、路径和端口 |
 | ACME_EMAIL | 可接收证书通知的邮箱 |
 | APP_PORT | 默认 8000，只绑定 127.0.0.1 |
 | MSSQL_PID | 保留 Developer |
@@ -69,13 +69,27 @@ sudoedit .env.server
 
 ```bash
 cd /opt/dayline
-getent ahostsv4 api.example.org
-sudo bash scripts/deploy.sh
+sudo bash scripts/deploy.sh deploy
 ```
 
-脚本会先构建镜像、等待数据库就绪。发现已有 Dayline 库时，会先备份并执行 RESTORE VERIFYONLY。随后停止旧 API，用一次性 migrate 容器执行 EF Core 迁移，创建 dayline_app 登录和库用户，授予 db_datareader、db_datawriter。常驻 API 不使用 sa。最后等待 API 健康、配置 HTTP 验证目录、签发证书、测试并加载 HTTPS 配置，启用 certbot.timer。
+脚本会先构建镜像、等待数据库就绪。发现已有 Dayline 库时，会先备份并执行 RESTORE VERIFYONLY。随后停止旧 API，用一次性 migrate 容器执行 EF Core 迁移，创建 dayline_app 登录和库用户，授予 db_datareader、db_datawriter。常驻 API 不使用 sa。最后检查本机 API。无参数和 deploy 均只更新后端，不读取证书、不改 Nginx、不运行 Certbot。更改 APP_PORT 后需单独同步代理。
 
-部署中有短暂停机。迁移或新 API 启动失败时不会自动回退数据库。证书签发失败时 API 仍仅在本机监听。修复错误后重新执行同一条部署命令即可。脚本不自动拉取 Git 代码。
+部署中有短暂停机。迁移或新 API 启动失败时不会自动回退数据库。脚本不自动拉取 Git 代码。
+
+### 3.1 首次配置 HTTPS 或恢复已有 IP 证书
+
+执行 `sudoedit .env.server`，设置 `DAYLINE_DOMAIN=42.192.204.142`（换为实际公网 IPv4）和 ACME_EMAIL。请先检查 `certbot --version`。IP 的 webroot 验证要求 [Certbot 5.4 或更高版本](https://letsencrypt.org/2026/03/11/shorter-certs-certbot)，Ubuntu 自带版本可能过旧，按 [Certbot 安装说明](https://certbot.eff.org/instructions) 选择一种安装方式，避免混用 apt 和 snap。只恢复有效证书时 nginx 命令无需 Certbot。
+
+```bash
+sudo bash scripts/deploy.sh nginx
+sudo bash scripts/deploy.sh cert
+# 仅首次签发后需要再执行一次
+sudo bash scripts/deploy.sh nginx
+```
+
+- nginx 是唯一写站点配置的命令。已有完整证书时直接启用 HTTPS，修改前备份，配置或加载检查失败回退。无证书且无站点时仅安装 HTTP 验证入口。已有站点但目标证书缺失时拒绝覆盖，先确认现有站点为目标地址提供验证目录。
+- cert 只管理证书、续期钩子和定时器。公网 80 必须可访问 /var/www/dayline-acme 下的验证文件。已有同名证书使用 reconfigure 测试并保存 webroot 续期参数，再按需续期。新 IP 证书使用 shortlived。失败时保留现有 Nginx 文件，不必重建 Docker。
+- 支持 certbot.timer 或 snap.certbot.renew.timer，续期成功后钩子先检查 Nginx 再重载。若定时器不存在或未激活，脚本会报错。IP 证书有效期短，请检查下一次执行时间并定期检查证书到期时间。
 
 ## 4. 验收
 
@@ -86,11 +100,12 @@ sudo bash scripts/deploy.sh status
 curl -i http://127.0.0.1:8000/health
 curl -i http://127.0.0.1:8000/api/v1/me
 sudo nginx -t
-systemctl list-timers certbot.timer
-sudo certbot renew --dry-run
+systemctl list-timers --all '*certbot*'
+sudo certbot renew --cert-name 42.192.204.142 --dry-run
+sudo certbot certificates
 ```
 
-在另一台电脑的 PowerShell 中验证公网 DNS、防火墙和证书。部署脚本最后的本机 HTTPS 检查绕过公网 DNS，因此还需要这一步。
+在另一台电脑的 PowerShell 中验证公网 DNS、防火墙和证书。nginx 命令的本机 HTTPS 检查绕过公网 DNS，因此还需要这一步。
 
 ```powershell
 curl.exe -I http://api.example.org/health
