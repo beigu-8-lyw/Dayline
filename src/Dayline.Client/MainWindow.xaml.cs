@@ -9,6 +9,7 @@ namespace Dayline.Client;
 
 public partial class MainWindow : Window
 {
+    private readonly bool offline;
     private readonly HttpClient http;
     private readonly TaskApi api;
     private readonly ReminderCenterControl reminders = new();
@@ -27,9 +28,15 @@ public partial class MainWindow : Window
     internal bool IsWorking => busy;
     internal Task Ready { get; private set; } = Task.CompletedTask;
 
-    public MainWindow(HttpClient client, Profile profile, IReminderNotificationPresenter? presenter = null)
+    public MainWindow(HttpClient client, Profile profile, IReminderNotificationPresenter? presenter = null, bool offline = false)
     {
         InitializeComponent();
+        this.offline = offline;
+        if (offline)
+        {
+            Title = "Dayline · 本机模式 · " + profile.DisplayName;
+            SettingsButton.ToolTip = "返回登录，使用共享项目";
+        }
         http = client;
         api = new(client);
         user = profile.Id;
@@ -184,7 +191,7 @@ public partial class MainWindow : Window
             Nav(name, glyph, color, viewSnapshots.TryGetValue(name, out var snap) ? snap.TaskIds.Length : Filter(name).Count());
         Side.Children.Add(new Border { Height = 18 });
         Nav("日历","\uE787","#FB5672");
-        Nav("共享项目","\uE716","#687DE3");
+        if (!offline) Nav("共享项目","\uE716","#687DE3");
         Nav("提醒中心","\uEA8F","#F09837");
         foreach (var area in index.Areas.Cast<AreaRow?>().Append(null))
         {

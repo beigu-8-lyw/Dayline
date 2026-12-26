@@ -20,7 +20,7 @@ public partial class MainWindow
 
     private Dictionary<string, SmartViewSnapshot> viewSnapshots = new();
 
-    /// <summary>UC25/UC26/UC30：客户端智能视图改由服务端 GET /api/v1/views/{view} 计算。</summary>
+    /// <summary>UC25/UC26/UC30：客户端智能视图由本机 GET /api/v1/views/{view} 计算。</summary>
     private async Task<Dictionary<string, SmartViewSnapshot>> LoadSmartViews()
     {
         var calls = SmartViewList.Select(async v => (v.Name, Json: await api.Read<JsonElement>("views/" + v.Path)));
@@ -217,7 +217,7 @@ public partial class MainWindow
         "task" => "任务", "project" => "项目", "heading" => "分组", "tag" => "标签", _ => type
     };
 
-    /// <summary>UC27：搜索页接入服务端 GET /api/v1/search（快捷词路由 + 本人资源命中）。</summary>
+    /// <summary>UC27：搜索页接入本机 GET /api/v1/search（快捷词路由 + 本人资源命中）。</summary>
     private async Task SearchPageView()
     {
         Symbol.Text = "\uE721";

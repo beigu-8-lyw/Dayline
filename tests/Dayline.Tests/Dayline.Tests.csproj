@@ -30,4 +30,7 @@
     <ProjectReference Include="..\..\src\Dayline.Notifications\Dayline.Notifications.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="../../src/Dayline.Local/Dayline.Local.csproj" />
+  </ItemGroup>
 </Project>

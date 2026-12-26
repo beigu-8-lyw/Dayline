@@ -12,12 +12,12 @@ public sealed class RecurrenceWorker(IServiceScopeFactory scopes, TimeProvider c
         using var timer = new PeriodicTimer(TimeSpan.FromMinutes(1), clock);
         do
         {
-            try { await Scan(ct); }
+            try { await Scan(ct).ConfigureAwait(false); }
             catch (Exception ex) when (!ct.IsCancellationRequested)
             {
                 log.LogError(ex, "重复任务扫描失败，下次轮询重试");
             }
-        } while (await timer.WaitForNextTickAsync(ct));
+        } while (await timer.WaitForNextTickAsync(ct).ConfigureAwait(false));
     }
 
     public async Task Scan(CancellationToken ct)

@@ -18,4 +18,8 @@
     <ProjectReference Include="..\Dayline.Domain\Dayline.Domain.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <Using Include="Microsoft.AspNetCore.Http" />
+  </ItemGroup>
 </Project>

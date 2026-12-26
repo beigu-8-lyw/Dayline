@@ -35,7 +35,8 @@ public class AccountApiTests : IDisposable
             builder.ConfigureServices(services =>
             {
                 services.RemoveAll<DbContextOptions<DaylineDbContext>>();
-                services.AddDbContext<DaylineDbContext>(o => o.UseInMemoryDatabase(database));
+                services.AddDbContext<DaylineDbContext>(o => o.UseInMemoryDatabase(database)
+                    .ConfigureWarnings(w => w.Ignore(Microsoft.EntityFrameworkCore.Diagnostics.InMemoryEventId.TransactionIgnoredWarning)));
                 services.AddSingleton<TimeProvider>(_clock);
             }));
         _http = _server.CreateClient();
@@ -59,15 +60,15 @@ public class AccountApiTests : IDisposable
     }
 
     [Fact]
-    public async Task Projects_UseSessionOwnerAndRejectRevokedSessions()
+    public async Task SharedProjects_UseSessionOwnerAndRejectRevokedSessions()
     {
         _http.DefaultRequestHeaders.Add("X-Actor-Id", Guid.NewGuid().ToString());
-        Assert.Equal(HttpStatusCode.Unauthorized, (await _http.GetAsync(Api + "projects")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await _http.GetAsync(Api + "shared-projects")).StatusCode);
         await SignIn("alice");
-        var created = await _http.PostAsJsonAsync(Api + "projects", new { title = "课程设计" });
+        var created = await _http.PostAsJsonAsync(Api + "shared-projects", new { title = "课程设计" });
         Assert.Equal(HttpStatusCode.Created, created.StatusCode);
         var project = await created.Content.ReadFromJsonAsync<JsonElement>();
-        var path = Api + "projects/" + project.GetProperty("id").GetGuid();
+        var path = Api + "shared-projects/" + project.GetProperty("id").GetGuid() + "/members";
         Assert.Equal(HttpStatusCode.OK, (await _http.GetAsync(path)).StatusCode);
         (await _http.DeleteAsync(Api + "sessions/current")).EnsureSuccessStatusCode();
         Assert.Equal(HttpStatusCode.Unauthorized, (await _http.GetAsync(path)).StatusCode);
@@ -114,11 +115,11 @@ public class AccountApiTests : IDisposable
     {
         _http.DefaultRequestHeaders.Add("X-Actor-Id", Guid.NewGuid().ToString());
         Assert.Equal(HttpStatusCode.Unauthorized, (await _http.GetAsync(Api + "me")).StatusCode);
-        Assert.Equal(HttpStatusCode.Unauthorized, (await _http.GetAsync(Api + "schedule-categories")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await _http.GetAsync(Api + "me/invitations")).StatusCode);
         var first = await SignIn("alice");
         var profile = await _http.GetAsync(Api + "me");
         profile.EnsureSuccessStatusCode();
-        Assert.Equal(HttpStatusCode.OK, (await _http.GetAsync(Api + "schedule-categories")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await _http.GetAsync(Api + "me/invitations")).StatusCode);
         var edit = new PatchProfileRequest(" 小林 ", "Asia/Tokyo");
         Assert.Equal(HttpStatusCode.PreconditionFailed, (await _http.PatchAsJsonAsync(Api + "me", edit)).StatusCode);
         _http.DefaultRequestHeaders.IfMatch.Add(profile.Headers.ETag!);

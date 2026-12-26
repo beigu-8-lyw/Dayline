@@ -28,6 +28,21 @@ public partial class DaylineDbContext : DbContext
 
     protected override void OnModelCreating(ModelBuilder b)
     {
+        if (Database.ProviderName == "Microsoft.EntityFrameworkCore.Sqlite")
+        {
+            b.Ignore<AppUser>();
+            b.Ignore<AuthIdentity>();
+            b.Ignore<UserSession>();
+            b.Ignore<SharedProject>();
+            b.Ignore<SharedSchedule>();
+            b.Ignore<Membership>();
+            b.Ignore<Invitation>();
+            b.Ignore<ScheduleRecipient>();
+            b.Ignore<RequestReceipt>();
+            ConfigurePersonal(b);
+            return;
+        }
+
         b.Entity<AppUser>(e =>
         {
             e.ToTable("AppUser", t => t.HasCheckConstraint("CK_AppUser_Name", "LEN([DisplayName]) > 0"));
@@ -72,51 +87,7 @@ public partial class DaylineDbContext : DbContext
         if (Database.IsSqlServer())
             b.Entity<AppUser>().Property(x => x.Version).HasConversion<byte[]>().IsRowVersion();
 
-        ConfigureTasks(b);
-        foreach (var type in b.Model.GetEntityTypes().Where(t => typeof(IVersioned).IsAssignableFrom(t.ClrType)))
-            b.Entity(type.ClrType).Property(nameof(IVersioned.Version)).IsConcurrencyToken();
-        // ---------- PersonalSchedule (13) ----------
-        b.Entity<PersonalSchedule>(e =>
-        {
-            e.ToTable("PersonalSchedule");
-            e.HasKey(x => x.Id);
-            e.Property(x => x.Title).HasMaxLength(200).IsRequired();
-            e.Property(x => x.Description).HasMaxLength(2000);
-            e.Property(x => x.OwnerId).IsRequired();
-            e.Property(x => x.StartAt).IsRequired();
-            e.Property(x => x.EndAt).IsRequired();
-            e.Property(x => x.Version);
-            e.HasIndex(x => new { x.OwnerId, x.StartAt });
-            e.HasIndex(x => x.CategoryId);
-            // 同一账号的分类校验由应用层负责（跨表 ownerId 一致性）
-            e.ToTable(t => t.HasCheckConstraint("CK_PersonalSchedule_Time", "[EndAt] > [StartAt]"));
-        });
-
-        // ---------- ScheduleCategory (20) ----------
-        b.Entity<ScheduleCategory>(e =>
-        {
-            e.ToTable("ScheduleCategory");
-            e.HasKey(x => x.Id);
-            e.Property(x => x.Name).HasMaxLength(50).IsRequired();
-            e.Property(x => x.Color).HasMaxLength(7).HasDefaultValue("#2563EB");
-            e.Property(x => x.Version);
-            e.HasIndex(x => new { x.OwnerId, x.Name }).IsUnique();
-            e.HasIndex(x => new { x.OwnerId, x.Id }).IsUnique();
-        });
-
-        // ---------- ScheduleReminder (21) ----------
-        b.Entity<ScheduleReminder>(e =>
-        {
-            e.ToTable("ScheduleReminder");
-            e.HasKey(x => x.Id);
-            e.Property(x => x.ReminderType).HasMaxLength(16).HasDefaultValue("IN_APP");
-            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(12);
-            e.Property(x => x.Version);
-            e.HasIndex(x => new { x.ScheduleId, x.RemindAt, x.ReminderType }).IsUnique();
-            e.HasIndex(x => new { x.Status, x.RemindAt });
-            e.HasOne<PersonalSchedule>().WithMany().HasForeignKey(x => x.ScheduleId).OnDelete(DeleteBehavior.Cascade);
-        });
-
+        ConfigurePersonal(b);
         // ---------- SharedProject (14) ----------
         b.Entity<SharedProject>(e =>
         {
@@ -192,6 +163,55 @@ public partial class DaylineDbContext : DbContext
             e.Property(x => x.RequestKey).HasMaxLength(128).IsRequired();
             e.Property(x => x.PayloadHash).HasMaxLength(64).IsRequired();
         });
+    }
+
+    private static void ConfigurePersonal(ModelBuilder b)
+    {
+        ConfigureTasks(b);
+        foreach (var type in b.Model.GetEntityTypes().Where(t => typeof(IVersioned).IsAssignableFrom(t.ClrType)))
+            b.Entity(type.ClrType).Property(nameof(IVersioned.Version)).IsConcurrencyToken();
+        // ---------- PersonalSchedule (13) ----------
+        b.Entity<PersonalSchedule>(e =>
+        {
+            e.ToTable("PersonalSchedule");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Title).HasMaxLength(200).IsRequired();
+            e.Property(x => x.Description).HasMaxLength(2000);
+            e.Property(x => x.OwnerId).IsRequired();
+            e.Property(x => x.StartAt).IsRequired();
+            e.Property(x => x.EndAt).IsRequired();
+            e.Property(x => x.Version);
+            e.HasIndex(x => new { x.OwnerId, x.StartAt });
+            e.HasIndex(x => x.CategoryId);
+            // 同一账号的分类校验由应用层负责（跨表 ownerId 一致性）
+            e.ToTable(t => t.HasCheckConstraint("CK_PersonalSchedule_Time", "[EndAt] > [StartAt]"));
+        });
+
+        // ---------- ScheduleCategory (20) ----------
+        b.Entity<ScheduleCategory>(e =>
+        {
+            e.ToTable("ScheduleCategory");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Name).HasMaxLength(50).IsRequired();
+            e.Property(x => x.Color).HasMaxLength(7).HasDefaultValue("#2563EB");
+            e.Property(x => x.Version);
+            e.HasIndex(x => new { x.OwnerId, x.Name }).IsUnique();
+            e.HasIndex(x => new { x.OwnerId, x.Id }).IsUnique();
+        });
+
+        // ---------- ScheduleReminder (21) ----------
+        b.Entity<ScheduleReminder>(e =>
+        {
+            e.ToTable("ScheduleReminder");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.ReminderType).HasMaxLength(16).HasDefaultValue("IN_APP");
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(12);
+            e.Property(x => x.Version);
+            e.HasIndex(x => new { x.ScheduleId, x.RemindAt, x.ReminderType }).IsUnique();
+            e.HasIndex(x => new { x.Status, x.RemindAt });
+            e.HasOne<PersonalSchedule>().WithMany().HasForeignKey(x => x.ScheduleId).OnDelete(DeleteBehavior.Cascade);
+        });
+
     }
 
     /// <summary>

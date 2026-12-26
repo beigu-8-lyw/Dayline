@@ -23,6 +23,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Dayline.Demo", "demo\Daylin
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Dayline.Notifications", "src\Dayline.Notifications\Dayline.Notifications.csproj", "{4ED859E8-7C07-4E4C-8B38-02C6D23C35C2}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Dayline.Local", "src\Dayline.Local\Dayline.Local.csproj", "{79D69165-6E1D-4F5D-B4C6-CC88C42C36B4}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -57,6 +59,10 @@ Global
 		{4ED859E8-7C07-4E4C-8B38-02C6D23C35C2}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{4ED859E8-7C07-4E4C-8B38-02C6D23C35C2}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{4ED859E8-7C07-4E4C-8B38-02C6D23C35C2}.Release|Any CPU.Build.0 = Release|Any CPU
+		{79D69165-6E1D-4F5D-B4C6-CC88C42C36B4}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{79D69165-6E1D-4F5D-B4C6-CC88C42C36B4}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{79D69165-6E1D-4F5D-B4C6-CC88C42C36B4}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{79D69165-6E1D-4F5D-B4C6-CC88C42C36B4}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -69,5 +75,6 @@ Global
 		{3635CEB4-0683-4CD0-85BD-1530B50A324B} = {A2475333-FAEB-42A8-9B64-00E8F382FB90}
 		{10E8336E-E468-48D7-95BC-DAEB27CE0A85} = {A39C23D2-F2C0-258D-165A-CF1E7FEE6E7B}
 		{4ED859E8-7C07-4E4C-8B38-02C6D23C35C2} = {A2475333-FAEB-42A8-9B64-00E8F382FB90}
+		{79D69165-6E1D-4F5D-B4C6-CC88C42C36B4} = {A2475333-FAEB-42A8-9B64-00E8F382FB90}
 	EndGlobalSection
 EndGlobal
