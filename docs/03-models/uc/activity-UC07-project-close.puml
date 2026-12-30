@@ -1,0 +1,21 @@
+@startuml
+skinparam defaultFontName STKaiti
+skinparam defaultFontSize 16
+skinparam monochrome true
+skinparam dpi 215
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam classAttributeIconSize 0
+skinparam activityBackgroundColor white
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow false
+start
+:选择完成或归档;
+if (项目可关闭？) then (是)
+ :关闭项目并停用关联规则;
+ :移入日志簿;
+else (否)
+ :保留活跃状态;
+endif
+stop
+@enduml

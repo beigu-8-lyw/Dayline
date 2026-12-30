@@ -1,0 +1,30 @@
+@startuml
+skinparam defaultFontName STKaiti
+skinparam defaultFontSize 16
+skinparam monochrome true
+skinparam dpi 215
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam classAttributeIconSize 0
+skinparam activityBackgroundColor white
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow false
+hide footbox
+actor "用户" as U
+participant "桌面端" as W
+participant "TaskWorkspace" as S
+database "本机数据层" as D
+U -> W : 选择日期与时刻
+W -> S : 查看今天与安排日期时间
+S -> D : 读取原排期及提醒
+D --> S : 返回当前数据
+alt 时间组合合法
+ S -> S : 保存排期并同步定时记录
+ S -> D : 保存变更
+ S --> W : 重算今天的事项
+ W --> U : 返回操作结果
+else 条件不满足
+ S --> W : 提示修正时间
+ W --> U : 显示处理结果
+end
+@enduml

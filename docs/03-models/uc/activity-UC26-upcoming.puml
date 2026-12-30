@@ -1,0 +1,21 @@
+@startuml
+skinparam defaultFontName STKaiti
+skinparam defaultFontSize 16
+skinparam monochrome true
+skinparam dpi 215
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam classAttributeIconSize 0
+skinparam activityBackgroundColor white
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow false
+start
+:选择未来或截止视图;
+if (查询成功？) then (是)
+ :按日期过滤并去重;
+ :展示截止信息;
+else (否)
+ :提示重新查询;
+endif
+stop
+@enduml

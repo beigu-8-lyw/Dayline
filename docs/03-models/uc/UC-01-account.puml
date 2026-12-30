@@ -1,24 +1,25 @@
 @startuml
 title Dayline · 用户与账号管理子系统
 left to right direction
-skinparam defaultFontName Microsoft YaHei
+skinparam defaultFontName STKaiti
+skinparam monochrome true
+skinparam backgroundColor white
+skinparam usecaseBackgroundColor white
+skinparam packageBackgroundColor white
+skinparam dpi 170
 skinparam packageStyle rectangle
 skinparam shadowing false
 actor "未登录访客" as Guest
 actor "已登录用户" as Owner
 rectangle "用户与账号管理" {
   package "账号管理" {
+    ' @entities UC01 AppUser UserSession
     usecase "UC01 账号注册与登录" as UC01
-    usecase "UC02 退出登录" as UC02
   }
-    usecase "UC40 查看个人资料" as UC40
-    usecase "UC41 修改个人资料" as UC41
-    usecase "UC42 查看并管理登录设备" as UC42
+    ' @entities UC40 AppUser UserSession
+    usecase "UC40 管理账号资料与登录会话" as UC40
 }
 Guest -- UC01
-Owner -- UC02
 Owner -- UC40
-Owner -- UC41
-Owner -- UC42
 caption 主流程为本地账号密码注册与登录；底层保留第三方身份绑定扩展接口。
 @enduml

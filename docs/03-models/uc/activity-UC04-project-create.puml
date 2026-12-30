@@ -1,0 +1,21 @@
+@startuml
+skinparam defaultFontName STKaiti
+skinparam defaultFontSize 16
+skinparam monochrome true
+skinparam dpi 215
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam classAttributeIconSize 0
+skinparam activityBackgroundColor white
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow false
+start
+:输入标题并选择领域;
+if (标题和归属有效？) then (是)
+ :创建活跃项目;
+ :显示新项目;
+else (否)
+ :拒绝创建;
+endif
+stop
+@enduml

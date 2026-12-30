@@ -1,0 +1,31 @@
+@startuml
+skinparam defaultFontName STKaiti
+skinparam defaultFontSize 16
+skinparam monochrome true
+skinparam dpi 215
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam classAttributeIconSize 0
+skinparam activityBackgroundColor white
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow false
+hide footbox
+participant "客户端" as C
+participant "提醒服务" as R
+database "本机库" as D
+participant "Windows" as W
+C -> R : 轮询到期提醒
+R -> D : 核对归属、状态和时间
+alt 到期且仍可领取
+ R -> D : 标记已领取
+ R --> C : 标题、开始时间、标识
+ C -> W : 请求桌面通知
+ alt 用户点击通知
+  W --> C : 打开对应详情
+ else 通知不可用
+  C -> C : 显示应用内提示
+ end
+else 已失效
+ R --> C : 跳过该项
+end
+@enduml

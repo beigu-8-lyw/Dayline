@@ -1,0 +1,30 @@
+@startuml
+skinparam defaultFontName STKaiti
+skinparam defaultFontSize 16
+skinparam monochrome true
+skinparam dpi 215
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam classAttributeIconSize 0
+skinparam activityBackgroundColor white
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow false
+hide footbox
+actor "用户" as U
+participant "桌面端" as W
+participant "SharedProjectService" as S
+database "协作库" as D
+U -> W : 输入共享项目标题
+W -> S : 创建共享项目
+S -> D : 核对发起人身份
+D --> S : 返回当前数据
+alt 标题有效
+ S -> S : 一并写入项目与成员
+ S -> D : 保存变更
+ S --> W : 显示发起者身份
+ W --> U : 返回操作结果
+else 条件不满足
+ S --> W : 拒绝创建
+ W --> U : 显示处理结果
+end
+@enduml

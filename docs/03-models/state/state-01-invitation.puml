@@ -1,51 +1,17 @@
 @startuml
-title Dayline日程管理 · Invitation（共享项目成员邀请）状态图
-
+skinparam defaultFontName STKaiti
+skinparam defaultFontSize 16
+skinparam monochrome true
+skinparam dpi 215
 skinparam shadowing false
-skinparam state {
-  BackgroundColor #F8FAFC
-  BorderColor #1E3A5F
-  ArrowColor #334155
-  StartColor #1E3A5F
-  EndColor #1E3A5F
-  AttributeFontColor #334155
-}
-
-[*] --> PENDING : SharedProject.inviteMember(operator, target) (UC32)\n[operator 为项目有效成员(INITIATOR/PARTICIPANT, BR08)\n∧ target 非有效成员 ∧ 无待处理重复邀请(BR09)]
-
-state "PENDING（待接受）" as PENDING
-PENDING : entry / 绑定 sharedProject、inviter、invitee 与 expiresAt
-PENDING : do / 仅向指定受邀账号提供处理入口，接受前无权查看项目日程（BR09 / NFR01）
-
-state "ACCEPTED（已接受）" as ACCEPTED
-ACCEPTED : entry / 创建 PARTICIPANT 角色的 ProjectMembership 成员关系（UC33）
-ACCEPTED : do / 成员享有与发起者一致的邀请与日程维护权限（BR08 / AT-NFR01-02）
-
-state "DECLINED（已拒绝）" as DECLINED
-DECLINED : entry / 记录拒绝结果，不创建成员关系
-
-state "REVOKED（已撤回）" as REVOKED
-REVOKED : entry / 取消待接受邀请，原接受入口失效
-
-state "EXPIRED（已过期）" as EXPIRED
-EXPIRED : entry / 标记超时失效，拒绝后续接受请求
-
-PENDING --> ACCEPTED : accept(user) (UC33)\n[user == invitee ∧ 有效会话 ∧ !isExpired()]
-PENDING --> DECLINED : decline(user)\n[user == invitee ∧ !isExpired()]
-PENDING --> REVOKED : revoke(operator)\n[operator 为项目有效成员(BR08)]
-PENDING --> EXPIRED : 时钟超时\n[now > expiresAt]
-
-ACCEPTED --> ACCEPTED : 重复 accept(user) (UC33)\n/ 幂等复用既有 ProjectMembership，不重复建表（BR09）
-
-ACCEPTED --> [*]
-DECLINED --> [*]
-REVOKED --> [*]
-EXPIRED --> [*]
-
-note right of PENDING
-  异常拦截（不改变状态，BR12）：
-  - 非受邀账号尝试接受或处理 → 拒绝（BR09）
-  - 目标已是有效成员或已有待接受邀请 → 提示当前状态（BR09）
-  - 接受前访问共享项目日程列表或详情 → 拒绝（NFR01）
-end note
+skinparam backgroundColor white
+skinparam classAttributeIconSize 0
+skinparam activityBackgroundColor white
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow false
+left to right direction
+[*] --> 待处理 : 邀请
+待处理 --> 已接受 : 本人接受
+待处理 --> 已拒绝 : 本人拒绝
+待处理 --> 已过期 : 超过有效期
 @enduml

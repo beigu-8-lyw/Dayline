@@ -1,0 +1,21 @@
+@startuml
+skinparam defaultFontName STKaiti
+skinparam defaultFontSize 16
+skinparam monochrome true
+skinparam dpi 215
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam classAttributeIconSize 0
+skinparam activityBackgroundColor white
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow false
+start
+:选择其他登录设备;
+if (会话属于本人？) then (是)
+ :撤销目标会话;
+ :刷新设备列表;
+else (否)
+ :拒绝越权操作;
+endif
+stop
+@enduml

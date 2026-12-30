@@ -1,0 +1,21 @@
+@startuml
+skinparam defaultFontName STKaiti
+skinparam defaultFontSize 16
+skinparam monochrome true
+skinparam dpi 215
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam classAttributeIconSize 0
+skinparam activityBackgroundColor white
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow false
+start
+:输入提前分钟数;
+if (时刻与事项状态有效？) then (是)
+ :按时刻和渠道去重保存;
+ :显示待发列表;
+else (否)
+ :提示修正提醒;
+endif
+stop
+@enduml

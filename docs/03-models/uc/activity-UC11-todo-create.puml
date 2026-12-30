@@ -1,0 +1,21 @@
+@startuml
+skinparam defaultFontName STKaiti
+skinparam defaultFontSize 16
+skinparam monochrome true
+skinparam dpi 215
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam classAttributeIconSize 0
+skinparam activityBackgroundColor white
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow false
+start
+:提交标题和可选排期;
+if (输入有效？) then (是)
+ :新增未完成事项;
+ :刷新列表和日历;
+else (否)
+ :提示修正字段;
+endif
+stop
+@enduml
