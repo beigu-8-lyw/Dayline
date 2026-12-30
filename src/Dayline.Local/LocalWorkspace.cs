@@ -35,7 +35,8 @@ public sealed class LocalWorkspace : HttpMessageHandler
         });
         builder.Logging.ClearProviders();
         var connection = new SqliteConnectionStringBuilder { DataSource = database, Pooling = false };
-        builder.Services.AddDbContext<DaylineDbContext>(o => o.UseSqlite(connection.ToString()));
+        builder.Services.AddDbContext<DaylineDbContext>(o => o.UseSqlite(connection.ToString())
+            .AddInterceptors(new TodoCalendar(() => TimeZone)));
         builder.Services.AddSingleton(TimeProvider.System);
         builder.Services.AddSingleton<RecurrenceWorker>();
         builder.Services.AddScoped<TaskService>();
@@ -47,7 +48,7 @@ public sealed class LocalWorkspace : HttpMessageHandler
         builder.Services.AddScoped<SmartViewService>();
         app = builder.Build();
         using var scope = app.Services.CreateScope();
-        scope.ServiceProvider.GetRequiredService<DaylineDbContext>().Database.EnsureCreated();
+        TodoCalendar.Prepare(scope.ServiceProvider.GetRequiredService<DaylineDbContext>(), timeZone);
 
         // Build just the request pipeline. No host Start/Run, listener or loopback port.
         app.UseRouting();

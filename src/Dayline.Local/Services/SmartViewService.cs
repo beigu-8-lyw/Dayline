@@ -20,7 +20,7 @@ public sealed class SmartViewService(DaylineDbContext db, TimeProvider clock)
 
     private static object TaskRow(TaskItem t) => new
     {
-        t.Id, t.Title, t.Note, t.ProjectId, t.HeadingId, t.PlannedDate, t.DueDate, t.IsSomeday,
+        t.Id, t.Title, t.Note, t.ProjectId, t.HeadingId, t.PlannedDate, t.DueDate, t.IsSomeday, t.StartTime, t.DueTime, t.IsAllDay, t.CategoryId,
         t.CompletedAt, t.Version, t.RuleId, t.CycleDate
     };
 
@@ -57,19 +57,21 @@ public sealed class SmartViewService(DaylineDbContext db, TimeProvider clock)
     {
         var tasks = await db.Tasks.AsNoTracking()
             .Where(t => t.OwnerId == owner && t.CompletedAt == null
-                        && (t.PlannedDate == today || t.DueDate == today))
+                        && (t.PlannedDate == today || t.DueDate == today || (t.PlannedDate < today && t.DueDate > today)))
             .OrderBy(t => t.DueDate == null).ThenBy(t => t.DueDate).ThenBy(t => t.CreatedAt).ThenBy(t => t.Id)
             .ToListAsync(ct);
 
         var (startUtc, nextStartUtc) = LocalDateRangeResolver.RangeUtc(today, tz);
         var schedules = await db.PersonalSchedules.AsNoTracking()
-            .Where(s => s.OwnerId == owner && s.StartAt < nextStartUtc && s.EndAt > startUtc)
+            .Where(s => !db.Tasks.IgnoreQueryFilters().Any(t => t.Id == s.Id) && s.OwnerId == owner && s.StartAt < nextStartUtc && s.EndAt > startUtc)
             .OrderBy(s => s.StartAt).ThenBy(s => s.Id).ToListAsync(ct);
 
+        var time = TimeOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(clock.GetUtcNow().UtcDateTime, tz));
         var overdueCount = await db.Tasks.CountAsync(t => t.OwnerId == owner && t.CompletedAt == null
-            && t.DueDate != null && t.DueDate < today, ct);
+            && (t.DueDate < today || (t.DueDate == today && t.DueTime < time)), ct);
         var dueSoonCount = await db.Tasks.CountAsync(t => t.OwnerId == owner && t.CompletedAt == null
-            && t.DueDate != null && t.DueDate >= today && t.DueDate <= today.AddDays(DueSoonDays), ct);
+            && (t.DueDate > today || (t.DueDate == today && (t.DueTime == null || t.DueTime >= time)))
+            && t.DueDate <= today.AddDays(DueSoonDays), ct);
         var inboxCount = await db.Tasks.CountAsync(t => t.OwnerId == owner && t.ProjectId == null
             && t.CompletedAt == null && t.PlannedDate == null && !t.IsSomeday, ct);
 
@@ -103,7 +105,7 @@ public sealed class SmartViewService(DaylineDbContext db, TimeProvider clock)
         var (startUtc, _) = LocalDateRangeResolver.RangeUtc(today, tz);
         var endUtc = LocalDateRangeResolver.DayStartUtc(end.AddDays(1), tz);
         var schedules = await db.PersonalSchedules.AsNoTracking()
-            .Where(s => s.OwnerId == owner && s.StartAt < endUtc && s.EndAt > startUtc)
+            .Where(s => !db.Tasks.IgnoreQueryFilters().Any(t => t.Id == s.Id) && s.OwnerId == owner && s.StartAt < endUtc && s.EndAt > startUtc)
             .OrderBy(s => s.StartAt).ToListAsync(ct);
         foreach (var s in schedules)
         {
@@ -152,7 +154,7 @@ public sealed class SmartViewService(DaylineDbContext db, TimeProvider clock)
             .ToListAsync(ct);
         var items = tasks.Select(t => new
         {
-            t.Id, t.Title, t.Note, t.ProjectId, t.HeadingId, t.PlannedDate, t.DueDate, t.IsSomeday,
+            t.Id, t.Title, t.Note, t.ProjectId, t.HeadingId, t.PlannedDate, t.DueDate, t.IsSomeday, t.StartTime, t.DueTime, t.IsAllDay, t.CategoryId,
             t.CompletedAt, t.Version, t.RuleId, t.CycleDate,
             overdueDays = t.DueDate < today ? today.DayNumber - t.DueDate!.Value.DayNumber : (int?)null,
             daysLeft = t.DueDate >= today ? t.DueDate!.Value.DayNumber - today.DayNumber : (int?)null,

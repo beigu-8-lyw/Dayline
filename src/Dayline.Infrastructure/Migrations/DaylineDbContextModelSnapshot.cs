@@ -677,6 +677,9 @@ namespace Dayline.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<Guid?>("CategoryId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<DateTime?>("CompletedAt")
                         .HasColumnType("datetime2");
 
@@ -692,8 +695,14 @@ namespace Dayline.Infrastructure.Migrations
                     b.Property<DateOnly?>("DueDate")
                         .HasColumnType("date");
 
+                    b.Property<TimeOnly?>("DueTime")
+                        .HasColumnType("time");
+
                     b.Property<Guid?>("HeadingId")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("IsAllDay")
+                        .HasColumnType("bit");
 
                     b.Property<bool>("IsSomeday")
                         .HasColumnType("bit");
@@ -712,6 +721,9 @@ namespace Dayline.Infrastructure.Migrations
 
                     b.Property<Guid?>("RuleId")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<TimeOnly?>("StartTime")
+                        .HasColumnType("time");
 
                     b.Property<string>("Title")
                         .IsRequired()

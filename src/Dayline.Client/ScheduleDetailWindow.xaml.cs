@@ -5,7 +5,7 @@ using System.Windows;
 
 namespace Dayline.Client;
 
-/// <summary>UC46：点击通知后打开的目标日程详情窗口（GET /api/v1/personal-schedules/{id}）。</summary>
+/// <summary>UC46：点击通知后打开的目标待办事项详情窗口（GET /api/v1/personal-schedules/{id}）。</summary>
 public partial class ScheduleDetailWindow : Window
 {
     private readonly HttpClient? _http;
@@ -44,7 +44,7 @@ public partial class ScheduleDetailWindow : Window
         }
         catch (Exception ex)
         {
-            Notice.Text = $"加载日程详情失败：{ex.Message}";
+            Notice.Text = $"加载待办事项详情失败：{ex.Message}";
         }
     }
 }

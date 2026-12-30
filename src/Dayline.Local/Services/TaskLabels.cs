@@ -12,15 +12,24 @@ public sealed partial class TaskService
         if (t == null) return ApiErrors.NotFound();
         if (await Locked(t)) return ReadOnlyProject();
         if (!ETags.Matches(version, t.Version)) return ApiErrors.PreconditionFailed();
+        if (!ApplyChecklist(t, input.Items)) return ApiErrors.Validation("清单项为空、重复或不属于本待办事项");
+        t.UpdatedAt = Now;
+        t.Version++;
+        await db.SaveChangesAsync();
+        return Reply(t, Detail(t));
+    }
+
+    private bool ApplyChecklist(TaskItem t, CheckInput[]? items)
+    {
         var seen = new HashSet<Guid>();
-        if (input.Items == null || input.Items.Any(i => string.IsNullOrWhiteSpace(i?.Content)
+        if (items == null || items.Any(i => string.IsNullOrWhiteSpace(i?.Content)
             || i.Id is Guid key && (!seen.Add(key) || !t.Checklist.Any(c => c.Id == key))))
-            return ApiErrors.Validation("检查项为空、重复或不属于本任务");
+            return false;
         t.Checklist.RemoveAll(c => !seen.Contains(c.Id));
         int order = 0;
-        foreach (var item in input.Items)
+        foreach (var item in items)
         {
-            var row = item.Id == null ? new ChecklistItem { TaskId = id } : t.Checklist.Single(c => c.Id == item.Id);
+            var row = item.Id == null ? new ChecklistItem { TaskId = t.Id } : t.Checklist.Single(c => c.Id == item.Id);
             row.Content = item.Content!.Trim();
             row.IsChecked = item.IsChecked;
             row.SortOrder = order++;
@@ -30,10 +39,7 @@ public sealed partial class TaskService
                 db.Add(row);
             }
         }
-        t.UpdatedAt = Now;
-        t.Version++;
-        await db.SaveChangesAsync();
-        return Reply(t, Detail(t));
+        return true;
     }
 
     public async Task<IResult> Tags(Guid owner) =>

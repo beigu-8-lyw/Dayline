@@ -63,6 +63,7 @@ public partial class MainWindow
         var today = DateOnly.FromDateTime(Today);
         return tasks.Where(t => view switch
         {
+            "待办事项" => t.CompletedAt == null,
             "项目" => t.ProjectId == project,
             "日志簿" => t.CompletedAt != null,
             _ when t.CompletedAt != null => false,
@@ -96,23 +97,13 @@ public partial class MainWindow
         Tab("全部", null);
         foreach (var l in available) Tab(l.Name, l.Id);
         var more = ActionButton("•••", () => EditTask(null), "CapsuleFilterButton");
-        more.ToolTip = "打开任务编辑器";
+        more.ToolTip = "打开待办事项编辑器";
         more.Foreground = Ink(InkTertiary);
         more.Margin = new Thickness(0, 0, 0, 4);
         tabs.Children.Add(more);
         Body.Children.Add(tabs);
         if (tag is Guid selected) rows = rows.Where(t => t.Tags.Contains(selected)).ToArray();
-        Subtitle.Text = $"{Today:M月d日 dddd}    ·    {rows.Length} 项任务";
-        if (page == "今天")
-        {
-            var agenda = await Schedules(Today);
-            if (agenda.Length > 0)
-            {
-                Section("今日日程");
-                foreach (var item in agenda) ScheduleLine(item);
-            }
-        }
-
+        Subtitle.Text = $"{Today:M月d日 dddd}    ·    {rows.Length} 项待办事项";
         void Group(string title, IEnumerable<TaskRow> items)
         {
             Section(title);
@@ -150,10 +141,10 @@ public partial class MainWindow
         }
         else if (page == "截止")
         {
-            var today = DateOnly.FromDateTime(Today);
-            var overdue = rows.Where(t => t.DueDate < today).OrderBy(t => t.DueDate).ToArray();
+            var now = Local(DateTime.UtcNow);
+            var overdue = rows.Where(t => t.IsOverdue(now)).OrderBy(t => t.DueDate).ThenBy(t => t.DueTime).ToArray();
             if (overdue.Length > 0) Group($"已逾期（{overdue.Length}）", overdue);
-            var upcomingDue = rows.Where(t => t.DueDate >= today).OrderBy(t => t.DueDate).ToArray();
+            var upcomingDue = rows.Where(t => !t.IsOverdue(now)).OrderBy(t => t.DueDate).ThenBy(t => t.DueTime ?? TimeOnly.MaxValue).ToArray();
             if (upcomingDue.Length > 0) Group($"即将到期（{upcomingDue.Length}）", upcomingDue);
         }
         else if (page == "日志簿")
@@ -164,18 +155,18 @@ public partial class MainWindow
         else
         {
             foreach (var g in rows.GroupBy(t => t.ProjectId))
-                Group(index.Projects.FirstOrDefault(p => p.Id == g.Key)?.Title ?? "个人任务", g);
+                Group(index.Projects.FirstOrDefault(p => p.Id == g.Key)?.Title ?? "个人待办事项", g);
         }
         if (rows.Length == 0)
         {
-            Section("任务");
-            var emptyText = Text(page == "搜索" ? "没有匹配的任务" : "这里还没有任务", InkTertiary);
+            Section("待办事项");
+            var emptyText = Text(page == "搜索" ? "没有匹配的待办事项" : "这里还没有待办事项", InkTertiary);
             emptyText.Margin = new Thickness(0, 0, 12, 0);
-            Line(emptyText, ActionButton("＋ 新建任务", () => EditTask(null), "SecondaryButton"));
+            Line(emptyText, ActionButton("＋ 新建待办事项", () => EditTask(null), "SecondaryButton"));
         }
     }
 
-    private void TaskLine(TaskRow item, TagRow[] labels)
+    private void TaskLine(TaskRow item, TagRow[] labels, Appointment? appointment = null, Category? category = null)
     {
         var row = new DockPanel();
         var toggle = new CheckBox
@@ -183,7 +174,7 @@ public partial class MainWindow
             IsChecked = item.CompletedAt != null,
             VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(2, 0, 6, 0),
-            ToolTip = item.CompletedAt == null ? "完成任务" : "撤销完成"
+            ToolTip = item.CompletedAt == null ? "完成待办事项" : "撤销完成"
         };
         toggle.Click += async (_, _) =>
         {
@@ -194,13 +185,36 @@ public partial class MainWindow
                 await Render();
             });
         };
+        if (appointment != null)
+        {
+            var reminder = ActionButton("提醒", () => ManageReminders(appointment), "SmallGhostButton");
+            DockPanel.SetDock(reminder, Dock.Right);
+            row.Children.Add(reminder);
+        }
+        UIElement? checklistSection = null;
+        if (project != null && appointment == null)
+        {
+            var suite = ProjectTaskControls.CreateActionSuite(
+                api,
+                item,
+                labels,
+                editable: true,
+                onChanged: () => Run(Render),
+                onError: msg => Message.Text = msg);
+            DockPanel.SetDock(suite.AddCheckButton, Dock.Right);
+            row.Children.Add(suite.AddCheckButton);
+            DockPanel.SetDock(suite.TagButton, Dock.Right);
+            row.Children.Add(suite.TagButton);
+            checklistSection = suite.ChecklistSection;
+        }
         row.Children.Add(toggle);
         var content = new WrapPanel { VerticalAlignment = VerticalAlignment.Center };
-        if ((item.DueDate ?? item.PlannedDate) is DateOnly date)
+        if (category != null) content.Children.Add(Pill(category.Name, category.Color, SurfaceSidebar, new Thickness(0, 0, 8, 0)));
+        if (item.When.Length > 0)
         {
-            var late = item.CompletedAt == null && date < DateOnly.FromDateTime(Today);
+            var late = item.IsOverdue(Local(DateTime.UtcNow));
             content.Children.Add(Pill(
-                date.ToString("M月d日"),
+                item.When,
                 late ? AccentRed : InkSecondary,
                 late ? AccentRedSoft : SurfaceSecondary,
                 new Thickness(0, 0, 8, 0)));
@@ -224,12 +238,22 @@ public partial class MainWindow
         open.Foreground = Ink(InkPrimary);
         open.ToolTip = item.Note;
         row.Children.Add(open);
-        Body.Children.Add(CardRow(row, hoverable: true));
+        if (checklistSection != null)
+        {
+            var block = new StackPanel();
+            block.Children.Add(row);
+            block.Children.Add(checklistSection);
+            Body.Children.Add(CardRow(block, hoverable: true));
+        }
+        else
+        {
+            Body.Children.Add(CardRow(row, hoverable: true));
+        }
     }
 
     private static string HitLabel(string type) => type switch
     {
-        "task" => "任务", "project" => "项目", "heading" => "分组", "tag" => "标签", _ => type
+        "task" => "待办事项", "project" => "项目", "heading" => "分组", "tag" => "标签", _ => type
     };
 
     /// <summary>UC27：搜索页接入本机 GET /api/v1/search（快捷词路由 + 本人资源命中）。</summary>
@@ -237,7 +261,7 @@ public partial class MainWindow
     {
         Symbol.Text = "\uE721";
         Symbol.Foreground = Ink(AccentBlue);
-        Caption.Text = "搜索任务";
+        Caption.Text = "搜索待办事项";
         var field = new TextBox
         {
             Text = query,
@@ -253,7 +277,7 @@ public partial class MainWindow
         field.CaretIndex = query.Length;
         if (query.Length == 0)
         {
-            var hint = Text("输入关键词搜索本人任务、项目、分组与标签；「明天」「截止日期」「重复」可直达对应视图。", InkTertiary, 13);
+            var hint = Text("输入关键词搜索本人待办事项、项目、分组与标签；「明天」「截止日期」「重复」可直达对应视图。", InkTertiary, 13);
             hint.Margin = new Thickness(2, 6, 0, 0);
             Line(hint);
             return;
@@ -271,9 +295,9 @@ public partial class MainWindow
                 var hits = result.Items ?? [];
                 var rows = hits.Select(h => tasks.FirstOrDefault(t => t.Id == h.Id))
                     .Where(t => t != null).Cast<TaskRow>().ToArray();
-                Subtitle.Text = $"重复任务    ·    {rows.Length} 项";
-                Section("重复任务");
-                if (rows.Length == 0) Line(Text("没有启用中的重复任务", InkTertiary));
+                Subtitle.Text = $"重复待办事项    ·    {rows.Length} 项";
+                Section("重复待办事项");
+                if (rows.Length == 0) Line(Text("没有启用中的重复待办事项", InkTertiary));
                 foreach (var item in rows) TaskLine(item, labels);
                 return;
             }
@@ -298,12 +322,12 @@ public partial class MainWindow
     {
         var workspace = new TaskWorkspace();
         await workspace.OpenAsync(http, item?.ProjectId ?? project, item?.Id,
-            page == "今天" ? Today : page == "即将到来" ? Today.AddDays(1) : null, page == "待定");
+            page == "日历" ? day : page == "今天" ? Today : page == "即将到来" ? Today.AddDays(1) : null, page == "待定");
         if (!IsVisible) return;
         var sheet = new Window
         {
             Owner = this,
-            Title = item == null ? "新建任务" : "任务详情",
+            Title = item == null ? "新建待办事项" : "待办事项详情",
             Content = workspace,
             Width = 600,
             Height = 700,

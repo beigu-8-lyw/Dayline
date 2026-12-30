@@ -49,7 +49,7 @@ internal static class WorkspaceSmoke
                 throw new InvalidOperationException("无法打开 " + page);
         }
         await SaveForm(shell, "＋ 添加分类", "会议");
-        await SaveForm(shell, "＋ 新建日程", "项目周会");
+        await SaveForm(shell, "＋ 新建待办事项", "项目周会");
         await shell.Navigate("共享项目");
         await SaveForm(shell, "＋ 创建共享项目", "冲刺小组");
         await SaveForm(shell, "＋ 发布日程", "团队复盘");
@@ -141,7 +141,7 @@ internal static class WorkspaceSmoke
                     Find<Button>(shell.Side).Any(b => b.ToolTip as string == "共享项目"))
                     throw new InvalidOperationException("离线工作区加载失败 " + shell.Message.Text);
                 await shell.Navigate("日历");
-                await SaveForm(shell, "＋ 新建日程", "离线日程");
+                await SaveForm(shell, "＋ 新建待办事项", "离线日程");
             }
             finally { shell.Close(); }
         }
@@ -219,12 +219,20 @@ internal static class WorkspaceSmoke
         };
         timeout.Start();
         var fill = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(50) };
-        fill.Tick += (_, _) =>
+        fill.Tick += async (_, _) =>
         {
             if (shell.OwnedWindows.Count == 0) return;
             fill.Stop();
             var dialog = shell.OwnedWindows.Cast<Window>().Single();
             var root = (DependencyObject)dialog.Content;
+            if (root is TaskWorkspace ws)
+            {
+                ws.TaskTitle.Text = value;
+                Find<Button>(ws).Single(b => b.Tag as string == "save").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                for (int i = 0; i < 200 && !ws.IsEnabled; i++) await Task.Delay(25);
+                dialog.Close();
+                return;
+            }
             Find<TextBox>(root).First().Text = value;
             Find<Button>(root).Single(b => b.IsDefault).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         };

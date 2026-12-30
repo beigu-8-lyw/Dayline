@@ -41,6 +41,10 @@ public class TaskItem : IVersioned
     public string? Note { get; set; }
     public DateOnly? PlannedDate { get; set; }
     public DateOnly? DueDate { get; set; }
+    public TimeOnly? StartTime { get; set; }
+    public TimeOnly? DueTime { get; set; }
+    public bool IsAllDay { get; set; }
+    public Guid? CategoryId { get; set; }
     public bool IsSomeday { get; set; }
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }

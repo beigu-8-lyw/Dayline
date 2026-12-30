@@ -76,7 +76,7 @@
                                 <StackPanel VerticalAlignment="Center">
                                     <TextBlock Text="仅在本机使用（免登录）" FontSize="13.5" FontWeight="SemiBold"
                                                Foreground="{StaticResource AppleTextPrimaryBrush}"/>
-                                    <TextBlock Text="个人任务与日程保存在本地数据库" FontSize="11.5"
+                                    <TextBlock Text="个人待办事项保存在本地数据库" FontSize="11.5"
                                                Foreground="{StaticResource AppleTextTertiaryBrush}" Margin="0,1,0,0"/>
                                 </StackPanel>
                             </DockPanel>

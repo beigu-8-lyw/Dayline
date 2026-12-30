@@ -98,7 +98,7 @@
               BorderThickness="1" CornerRadius="10" Padding="14,12" Margin="0,12,0,6">
        <StackPanel>
         <DockPanel Margin="0,0,0,8">
-         <Button Name="OpenTasks" DockPanel.Dock="Right" Tag="tasks" Style="{StaticResource ProjectPrimaryButton}" Margin="0">管理任务</Button>
+         <Button Name="OpenTasks" DockPanel.Dock="Right" Tag="tasks" Style="{StaticResource ProjectPrimaryButton}" Margin="0">管理待办事项</Button>
          <TextBlock Name="ProgressText" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{StaticResource AppleTextPrimaryBrush}"/>
         </DockPanel>
         <ProgressBar Name="Progress" Height="6" Maximum="1" Foreground="{StaticResource AppleGreenBrush}"/>
@@ -117,11 +117,11 @@
         <Button Tag="addHeading">新增分组</Button>
         <Button Name="EditHeading" Tag="editHeading">保存分组</Button>
         <Button Name="DeleteHeading" Tag="deleteHeading">仅删分组</Button>
-        <Button Name="DeleteWithTasks" Tag="deleteWithTasks" Style="{StaticResource ProjectDangerButton}">连同任务删除</Button>
+        <Button Name="DeleteWithTasks" Tag="deleteWithTasks" Style="{StaticResource ProjectDangerButton}">连同待办事项删除</Button>
        </WrapPanel>
       </StackPanel>
 
-      <TextBlock Style="{StaticResource Section}" Text="项目任务"/>
+      <TextBlock Style="{StaticResource Section}" Text="项目待办事项"/>
       <StackPanel Name="TaskGroups"/>
      </StackPanel>
     </StackPanel>

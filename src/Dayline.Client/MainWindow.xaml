@@ -43,11 +43,11 @@
      <Button DockPanel.Dock="Right" Click="RefreshClick" Style="{StaticResource GhostButton}" ToolTip="刷新"
              FontFamily="{StaticResource AppleIconFontFamily}" FontSize="14.5"
              Foreground="{StaticResource AppleTextSecondaryBrush}" Padding="9,7" Margin="2,0,0,0" Content="&#xE72C;"/>
-     <Button DockPanel.Dock="Right" Click="SearchClick" Style="{StaticResource GhostButton}" ToolTip="搜索任务"
+     <Button DockPanel.Dock="Right" Click="SearchClick" Style="{StaticResource GhostButton}" ToolTip="搜索待办事项"
              FontFamily="{StaticResource AppleIconFontFamily}" FontSize="14.5"
              Foreground="{StaticResource AppleTextSecondaryBrush}" Padding="9,7" Content="&#xE721;"/>
      <Button Click="NewClick" DockPanel.Dock="Left" Style="{StaticResource GhostButton}"
-             Foreground="{StaticResource AppleBlueBrush}" FontWeight="SemiBold" Padding="11,6" Content="＋  新建任务"/>
+             Foreground="{StaticResource AppleBlueBrush}" FontWeight="SemiBold" Padding="11,6" Content="＋  新建待办事项"/>
      <Button Click="CalendarClick" DockPanel.Dock="Left" Style="{StaticResource GhostButton}"
              Foreground="{StaticResource AppleTextSecondaryBrush}" Padding="11,6" Margin="4,0,0,0" Content="日历"/>
      <TextBlock Name="Message" TextTrimming="CharacterEllipsis" Margin="14,0" VerticalAlignment="Center"

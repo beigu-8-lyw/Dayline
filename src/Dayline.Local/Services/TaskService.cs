@@ -15,6 +15,11 @@ public sealed class TaskEdit
     public Guid? HeadingId { get; init; }
     public DateOnly? PlannedDate { get; init; }
     public DateOnly? DueDate { get; init; }
+    public string? StartTime { get; init; }
+    public string? DueTime { get; init; }
+    public bool IsAllDay { get; init; }
+    public Guid? CategoryId { get; init; }
+    public CheckInput[]? Checklist { get; init; }
     public bool IsSomeday { get; init; }
     public Guid[]? TagIds { get; init; }
 }
@@ -43,7 +48,7 @@ public sealed partial class TaskService(DaylineDbContext db, TimeProvider clock)
 
     private static object Detail(TaskItem t) => new
     {
-        t.Id, t.Title, t.Note, t.ProjectId, t.HeadingId, t.PlannedDate, t.DueDate, t.IsSomeday,
+        t.Id, t.Title, t.Note, t.ProjectId, t.HeadingId, t.PlannedDate, t.DueDate, t.IsSomeday, t.StartTime, t.DueTime, t.IsAllDay, t.CategoryId,
         t.CompletedAt, t.Version, t.CreatedAt, t.UpdatedAt, t.RuleId, t.CycleDate,
         hasRecurrence = t.RuleId != null, hasNote = !string.IsNullOrWhiteSpace(t.Note),
         checklistTotal = t.Checklist.Count, checklistChecked = t.Checklist.Count(c => c.IsChecked),
@@ -108,7 +113,35 @@ public sealed partial class TaskService(DaylineDbContext db, TimeProvider clock)
         if (title is not { Length: > 0 and <= 200 }) return ApiErrors.Validation("标题须为 1–200 字符", "title");
         var planned = Has("plannedDate") ? edit.PlannedDate : t.PlannedDate;
         var due = Has("dueDate") ? edit.DueDate : t.DueDate;
-        if (planned > due) return ApiErrors.Validation("计划日期不能晚于截止日期", "plannedDate");
+        if (planned > due) return ApiErrors.Validation("开始日期不能晚于截止日期", "plannedDate");
+        var allDay = Has("isAllDay") ? edit.IsAllDay : t.IsAllDay;
+        static bool Parse(string? text, out TimeOnly? value)
+        {
+            value = null;
+            if (string.IsNullOrWhiteSpace(text)) return true;
+            if (!TimeOnly.TryParseExact(text.Trim(), ["H:mm", "HH:mm", "HH:mm:ss"],
+                System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var time)
+                || time.Second != 0) return false;
+            value = time;
+            return true;
+        }
+        if (!Parse(edit.StartTime, out var from) || !Parse(edit.DueTime, out var until))
+            return ApiErrors.Validation("请按 HH:mm 填写时间");
+        if (!Has("startTime")) from = planned == null || allDay ? null : t.StartTime;
+        if (!Has("dueTime")) until = due == null || allDay ? null : t.DueTime;
+        if ((from != null && planned == null) || (until != null && due == null))
+            return ApiErrors.Validation("填写时间时请选择对应的日期");
+        if (allDay && (from != null || until != null)) return ApiErrors.Validation("全天待办事项无需填写时间");
+        if (planned == due && from >= until) return ApiErrors.Validation("截止时间须晚于开始时间");
+        if (Has("categoryId"))
+        {
+            if (edit.CategoryId != null && !await db.ScheduleCategories.AnyAsync(c => c.OwnerId == owner && c.Id == edit.CategoryId))
+                return ApiErrors.Validation("分类无效");
+            t.CategoryId = edit.CategoryId;
+        }
+        t.StartTime = from;
+        t.DueTime = until;
+        t.IsAllDay = allDay;
         var project = Has("projectId") ? edit.ProjectId : t.ProjectId;
         var heading = Has("headingId") ? edit.HeadingId : project == t.ProjectId ? t.HeadingId : null;
         if (project != null && !await db.PersonalProjects.AnyAsync(p =>
@@ -123,6 +156,8 @@ public sealed partial class TaskService(DaylineDbContext db, TimeProvider clock)
             if (ids == null || !await ValidTags(owner, ids)) return ApiErrors.Validation("标签无效", "tagIds");
             Bind(t, ids);
         }
+        if (Has("checklist") && !ApplyChecklist(t, edit.Checklist))
+            return ApiErrors.Validation("请填写有效的清单内容");
         t.Title = title;
         t.PlannedDate = planned;
         t.DueDate = due;

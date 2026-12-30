@@ -35,14 +35,20 @@ public partial class MainWindow
         var nextBtn = ActionButton("›", () => Move(day.AddDays(1)), "SecondaryButton");
         var todayBtn = ActionButton("今天", () => Move(Today), "SecondaryButton");
         todayBtn.Margin = new Thickness(6, 0, 8, 0);
-        var addScheduleBtn = ActionButton("＋ 新建日程", () => EditSchedule(null), "PrimaryButton");
-        Line(prevBtn, pick, nextBtn, todayBtn, addScheduleBtn);
+        Line(prevBtn, pick, nextBtn, todayBtn, ActionButton("＋ 新建待办事项", () => EditTask(null), "PrimaryButton"));
 
         var categories = await Items<Category>(Categories);
-        var agenda = await Schedules(day);
-        Section("日程");
-        if (agenda.Length == 0) Line(Text("这一天没有日程", InkTertiary));
-        foreach (var item in agenda) ScheduleLine(item, categories.FirstOrDefault(c => c.Id == item.CategoryId));
+        var labels = await Items<TagRow>("tags");
+        var date = DateOnly.FromDateTime(day);
+        var agenda = tasks.Where(t => t.PlannedDate == date || t.DueDate == date ||
+                (t.PlannedDate < date && t.DueDate > date))
+            .OrderByDescending(t => t.IsAllDay).ThenBy(t => t.PlannedDate == date ? t.StartTime : t.DueTime)
+            .ThenBy(t => t.Title).ToArray();
+        var timed = (await Schedules(day)).ToDictionary(x => x.Id);
+        Section("待办事项");
+        if (agenda.Length == 0) Line(Text("这一天没有待办事项", InkTertiary));
+        foreach (var item in agenda)
+            TaskLine(item, labels, timed.GetValueOrDefault(item.Id), categories.FirstOrDefault(x => x.Id == item.CategoryId));
 
         Section("分类");
         foreach (var category in categories)
@@ -50,7 +56,7 @@ public partial class MainWindow
             var catRow = new DockPanel();
             var deleteBtn = ActionButton("删除", async () =>
             {
-                if (!Confirm($"删除分类「{category.Name}」？原有日程将保留。")) return;
+                if (!Confirm($"删除分类「{category.Name}」？原有待办事项将保留。")) return;
                 await api.Send<object>(HttpMethod.Delete, $"{Categories}/{category.Id}");
                 await Render();
             }, "SmallGhostButton");
@@ -75,64 +81,6 @@ public partial class MainWindow
         Line(addCategoryBtn);
     }
 
-    private void ScheduleLine(Appointment item, Category? category = null)
-    {
-        var path = $"{Personal}/{item.Id}";
-        var start = Local(item.StartAt);
-        var end = Local(item.EndAt);
-        var check = new CheckBox
-        {
-            IsChecked = item.CompletedAt != null,
-            VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(0, 0, 10, 0),
-            ToolTip = item.CompletedAt == null ? "完成日程" : "撤销完成"
-        };
-        check.Click += async (_, _) =>
-        {
-            check.IsChecked = item.CompletedAt != null;
-            await Run(async () =>
-            {
-                await api.Send<object>(HttpMethod.Put, path + "/completion", new { completed = item.CompletedAt == null });
-                await Render();
-            });
-        };
-        var range = start.Date == end.Date ? $"{start:HH:mm} – {end:HH:mm}" : $"{start:M/d HH:mm} – {end:M/d HH:mm}";
-
-        var row = new DockPanel();
-        var deleteBtn = ActionButton("删除", async () =>
-        {
-            if (!Confirm($"删除日程「{item.Title}」？")) return;
-            await api.Send<object>(HttpMethod.Delete, path, version: item.Version);
-            await Render();
-        }, "SmallGhostButton");
-        deleteBtn.Foreground = Ink(AccentRed);
-        DockPanel.SetDock(deleteBtn, Dock.Right);
-        row.Children.Add(deleteBtn);
-
-        var remindBtn = ActionButton("提醒", () => ManageReminders(item), "SmallGhostButton");
-        remindBtn.Foreground = Ink(InkSecondary);
-        remindBtn.Margin = new Thickness(0, 0, 4, 0);
-        DockPanel.SetDock(remindBtn, Dock.Right);
-        row.Children.Add(remindBtn);
-
-        var info = new WrapPanel { VerticalAlignment = VerticalAlignment.Center };
-        info.Children.Add(check);
-        info.Children.Add(Pill(range, InkSecondary, SurfaceSecondary, new Thickness(0, 0, 8, 0)));
-        var titleBlock = Text(item.Title, item.CompletedAt != null ? InkTertiary : InkPrimary, 14);
-        if (item.CompletedAt != null) titleBlock.TextDecorations = TextDecorations.Strikethrough;
-        var open = ActionButton(titleBlock, () => EditSchedule(item), "SmallGhostButton");
-        open.MaxWidth = 340;
-        open.ToolTip = item.Description;
-        info.Children.Add(open);
-        if (!string.IsNullOrWhiteSpace(category?.Name))
-        {
-            var catColor = string.IsNullOrWhiteSpace(category.Color) ? InkSecondary : category.Color;
-            info.Children.Add(Pill(category.Name, catColor, SurfaceSidebar, new Thickness(8, 0, 0, 0)));
-        }
-        row.Children.Add(info);
-        Body.Children.Add(CardRow(row));
-    }
-
     private async Task ManageReminders(Appointment item)
     {
         var path = $"{Personal}/{item.Id}/reminders";
@@ -140,7 +88,7 @@ public partial class MainWindow
         var minutes = new TextBox { Text = "15", Width = 76, Margin = new Thickness(6, 0, 6, 0) };
         var error = Text("", AccentRed, 12.5);
         error.Margin = new Thickness(0, 8, 0, 0);
-        var dialog = Dialog("日程提醒", panel);
+        var dialog = Dialog("待办提醒", panel);
         async Task Reload()
         {
             var pending = await Items<Pending>(path);
@@ -202,32 +150,9 @@ public partial class MainWindow
     {
         var name = new TextBox { Text = category?.Name ?? "", MaxLength = 50 };
         var color = new TextBox { Text = category?.Color ?? AccentBlue };
-        return Form("日程分类", () => api.Send<object>(category == null ? HttpMethod.Post : HttpMethod.Patch,
+        return Form("待办分类", () => api.Send<object>(category == null ? HttpMethod.Post : HttpMethod.Patch,
             category == null ? Categories : $"{Categories}/{category.Id}", new { name = name.Text, color = color.Text }),
             ("名称", name), ("颜色  #RRGGBB", color));
-    }
-
-    private async Task EditSchedule(Appointment? item)
-    {
-        var categories = await Items<Category>(Categories);
-        var type = new ComboBox
-        {
-            ItemsSource = categories.Prepend(new Category(null, "无分类", "")),
-            DisplayMemberPath = "Name",
-            SelectedIndex = 0
-        };
-        if (item?.CategoryId != null) type.SelectedItem = categories.FirstOrDefault(c => c.Id == item.CategoryId);
-        var description = new TextBox { Text = item?.Description ?? "", MinHeight = 72, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap };
-        var start = item == null ? day.AddHours(9) : Local(item.StartAt);
-        var end = item == null ? start.AddHours(1) : Local(item.EndAt);
-        await TimeForm(item == null ? "新建日程" : "编辑日程", item?.Title ?? "", start, end, async (title, startAt, endAt) =>
-        {
-            var categoryId = (type.SelectedItem as Category)?.Id;
-            await api.Send<Appointment>(item == null ? HttpMethod.Post : HttpMethod.Patch,
-                item == null ? Personal : $"{Personal}/{item.Id}",
-                new { title, startAt, endAt, description = description.Text, categoryId, clearCategory = categoryId == null }, item?.Version);
-            day = Local(startAt.UtcDateTime).Date;
-        }, ("分类", type), ("备注", description));
     }
 
     private Task TimeForm(string heading, string name, DateTime start, DateTime end,
