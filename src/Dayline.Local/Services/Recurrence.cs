@@ -66,7 +66,7 @@ public sealed partial class TaskService
             r.Active = false;
             return null;
         }
-        DateOnly? due = null;
+        DateOnly? due = source.DueDate != null ? target : null;
         if (source.PlannedDate is DateOnly start && source.DueDate is DateOnly end)
         {
             var days = end.DayNumber - start.DayNumber;
@@ -79,7 +79,9 @@ public sealed partial class TaskService
         {
             OwnerId = owner, ProjectId = source.ProjectId, HeadingId = heading,
             Title = source.Title, Note = source.Note, CreatedAt = Now, UpdatedAt = Now,
-            RuleId = ruleId, CycleDate = target, PlannedDate = target, DueDate = due,
+            RuleId = ruleId, CycleDate = target, PlannedDate = source.PlannedDate == null && due != null ? null : target, DueDate = due,
+            StartTime = source.StartTime, DueTime = source.DueTime, IsAllDay = source.IsAllDay,
+            CategoryId = source.CategoryId,
             Checklist = source.Checklist.Select(c => new ChecklistItem
                 { Content = c.Content, SortOrder = c.SortOrder }).ToList()
         };

@@ -9,6 +9,166 @@ namespace Dayline.Client;
 
 public partial class TaskWorkspace : UserControl
 {
+    private record CategoryChoice(Guid? Id, string Name);
+
+    private static readonly string[] HourChoices = ["--", .. Enumerable.Range(0, 24).Select(h => h.ToString("00"))];
+    private static readonly string[] MinuteChoices = ["--", .. Enumerable.Range(0, 60).Select(m => m.ToString("00"))];
+    private bool syncingTime;
+
+    private void SyncTimeMode(bool userInitiated)
+    {
+        if (StartRow == null || DueRow == null) return;
+        var allDay = AllDay.IsChecked == true;
+        var someday = Someday.IsChecked == true;
+        if (userInitiated)
+        {
+            if (someday)
+            {
+                syncingTime = true;
+                Planned.SelectedDate = null;
+                Due.SelectedDate = null;
+                SetTime(StartHour, StartMinute, null);
+                SetTime(DueHour, DueMinute, null);
+                syncingTime = false;
+            }
+            else if (allDay)
+            {
+                syncingTime = true;
+                SetTime(StartHour, StartMinute, null);
+                SetTime(DueHour, DueMinute, null);
+                syncingTime = false;
+            }
+        }
+        var editable = !allDay && !someday;
+        StartRow.IsEnabled = editable;
+        DueRow.IsEnabled = editable;
+        StartRow.Opacity = editable ? 1.0 : 0.48;
+        DueRow.Opacity = editable ? 1.0 : 0.48;
+        if (NaturalDateCard != null)
+        {
+            NaturalDateCard.IsEnabled = editable;
+            NaturalDateCard.Opacity = editable ? 1.0 : 0.48;
+        }
+    }
+
+    private void AllDayChanged(object sender, RoutedEventArgs e)
+    {
+        if (syncingTime) return;
+        if (AllDay.IsChecked == true && Someday.IsChecked == true)
+        {
+            syncingTime = true;
+            Someday.IsChecked = false;
+            syncingTime = false;
+        }
+        SyncTimeMode(userInitiated: !loading);
+    }
+
+    private void SomedayChanged(object sender, RoutedEventArgs e)
+    {
+        if (syncingTime) return;
+        if (Someday.IsChecked == true && AllDay.IsChecked == true)
+        {
+            syncingTime = true;
+            AllDay.IsChecked = false;
+            syncingTime = false;
+        }
+        SyncTimeMode(userInitiated: !loading);
+    }
+
+    private static void SetTime(ComboBox hourBox, ComboBox minuteBox, TimeOnly? value)
+    {
+        hourBox.SelectedItem = value is TimeOnly t ? t.Hour.ToString("00") : "--";
+        minuteBox.SelectedItem = value is TimeOnly m ? m.Minute.ToString("00") : "--";
+    }
+
+    private static string? ReadTime(ComboBox hourBox, ComboBox minuteBox)
+    {
+        var h = hourBox.SelectedItem as string;
+        var m = minuteBox.SelectedItem as string;
+        if ((string.IsNullOrEmpty(h) || h == "--") && (string.IsNullOrEmpty(m) || m == "--")) return null;
+        var hh = string.IsNullOrEmpty(h) || h == "--" ? "09" : h;
+        var mm = string.IsNullOrEmpty(m) || m == "--" ? "00" : m;
+        return $"{hh}:{mm}";
+    }
+
+    private void PlannedDateChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!syncingTime && Planned.SelectedDate == null)
+        {
+            syncingTime = true;
+            SetTime(StartHour, StartMinute, null);
+            syncingTime = false;
+        }
+        UpdateAnchorDate();
+    }
+
+    private void DueDateChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!syncingTime && Due.SelectedDate == null)
+        {
+            syncingTime = true;
+            SetTime(DueHour, DueMinute, null);
+            syncingTime = false;
+        }
+        UpdateAnchorDate();
+    }
+
+    private void UpdateAnchorDate()
+    {
+        if (rule == null && Start != null)
+            Start.SelectedDate = Planned.SelectedDate ?? Due.SelectedDate ?? DateTime.Today;
+    }
+
+    private void StartHourChanged(object sender, SelectionChangedEventArgs e) =>
+        OnTimePartChanged(StartHour, StartMinute, Planned, isHour: true, () => DateTime.Today);
+
+    private void StartMinuteChanged(object sender, SelectionChangedEventArgs e) =>
+        OnTimePartChanged(StartHour, StartMinute, Planned, isHour: false, () => DateTime.Today);
+
+    private void DueHourChanged(object sender, SelectionChangedEventArgs e) =>
+        OnTimePartChanged(DueHour, DueMinute, Due, isHour: true, () => Planned.SelectedDate ?? DateTime.Today);
+
+    private void DueMinuteChanged(object sender, SelectionChangedEventArgs e) =>
+        OnTimePartChanged(DueHour, DueMinute, Due, isHour: false, () => Planned.SelectedDate ?? DateTime.Today);
+
+    private void OnTimePartChanged(ComboBox hourBox, ComboBox minuteBox, DatePicker datePicker, bool isHour, Func<DateTime> defaultDate)
+    {
+        if (syncingTime || loading) return;
+        syncingTime = true;
+        try
+        {
+            var h = hourBox.SelectedItem as string ?? "--";
+            var m = minuteBox.SelectedItem as string ?? "--";
+            if (isHour)
+            {
+                if (h == "--") minuteBox.SelectedItem = "--";
+                else if (m == "--") minuteBox.SelectedItem = "00";
+            }
+            else
+            {
+                if (m == "--") hourBox.SelectedItem = "--";
+                else if (h == "--") hourBox.SelectedItem = "09";
+            }
+            if ((hourBox.SelectedItem as string ?? "--") != "--" && datePicker.SelectedDate == null)
+                datePicker.SelectedDate = defaultDate();
+        }
+        finally { syncingTime = false; }
+    }
+
+    private void RepeatModeChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (RepeatDetailsPanel == null || RepeatUnit == null) return;
+        var mode = RepeatMode.SelectedValue as string ?? "NONE";
+        RepeatDetailsPanel.Visibility = mode == "NONE" ? Visibility.Collapsed : Visibility.Visible;
+        RepeatUnit.Text = mode switch
+        {
+            "WEEKLY" => "周",
+            "MONTHLY" => "月",
+            "YEARLY" => "年",
+            _ => "天"
+        };
+    }
+
     private TaskApi api = null!;
     private TaskRow? current;
     private Targets targets = new([], []);
@@ -26,6 +186,13 @@ public partial class TaskWorkspace : UserControl
     public TaskWorkspace()
     {
         InitializeComponent();
+        StartHour.ItemsSource = HourChoices;
+        StartMinute.ItemsSource = MinuteChoices;
+        DueHour.ItemsSource = HourChoices;
+        DueMinute.ItemsSource = MinuteChoices;
+        SetTime(StartHour, StartMinute, null);
+        SetTime(DueHour, DueMinute, null);
+        RepeatMode.SelectedValue = "NONE";
         Checks.ItemsSource = checks;
         IsEnabled = false;
     }
@@ -46,12 +213,13 @@ public partial class TaskWorkspace : UserControl
         filter = projectId.HasValue ? $"?projectId={projectId}" : "";
         await Reload(taskId);
         if (taskId != null && current?.Id != taskId)
-            throw new InvalidOperationException("该任务已移动或删除，请刷新。");
+            throw new InvalidOperationException("该待办事项已移动或删除，请刷新。");
         if (taskId == null)
         {
             await Act("new");
-            Planned.SelectedDate = planned;
+            Planned.SelectedDate = someday ? null : planned;
             Someday.IsChecked = someday;
+            SyncTimeMode(userInitiated: false);
         }
         IsEnabled = true;
     }
@@ -73,9 +241,11 @@ public partial class TaskWorkspace : UserControl
         loading = true;
         try
         {
+            var categories = await api.Read<TaskPage<CategoryChoice>>("schedule-categories");
+            CategoryBox.ItemsSource = categories.Items.Prepend(new CategoryChoice(null, "无分类"));
             Project.ItemsSource = targets.Projects.Prepend(new TaskTarget(null, "无项目", null, null));
             Labels.ItemsSource = Assigned.ItemsSource = ProjectLabelsList.ItemsSource = labels;
-            CountLabel.Text = $"{(filter == "" ? "全部任务" : filter == "?inbox=true" ? "收件箱" : "项目任务")} · {rows.Length}";
+            CountLabel.Text = $"{(filter == "" ? "全部待办事项" : filter == "?inbox=true" ? "收件箱" : "项目待办事项")} · {rows.Length}";
             Rows.ItemsSource = rows;
             Rows.SelectedItem = rows.FirstOrDefault(x => x.Id == focus) ?? rows.FirstOrDefault();
         }
@@ -101,9 +271,17 @@ public partial class TaskWorkspace : UserControl
         current = row;
         TaskTitle.Text = row?.Title ?? "";
         Note.Text = row?.Note ?? "";
+        syncingTime = true;
         Planned.SelectedDate = row?.PlannedDate?.ToDateTime(TimeOnly.MinValue);
         Due.SelectedDate = row?.DueDate?.ToDateTime(TimeOnly.MinValue);
+        SetTime(StartHour, StartMinute, row?.StartTime);
+        SetTime(DueHour, DueMinute, row?.DueTime);
+        AllDay.IsChecked = row?.IsAllDay == true && row?.IsSomeday != true;
         Someday.IsChecked = row?.IsSomeday == true;
+        syncingTime = false;
+        SyncTimeMode(userInitiated: false);
+        CategoryBox.SelectedIndex = 0;
+        if (row?.CategoryId != null) CategoryBox.SelectedValue = row.CategoryId;
         Toggle.Content = row?.CompletedAt == null ? "完成" : "撤销完成";
         SelectTags(Assigned, row?.Tags ?? []);
         checks.Clear();
@@ -118,10 +296,9 @@ public partial class TaskWorkspace : UserControl
         loading = false;
         rule = null;
         var projectTask = UpdateProject(row?.HeadingId);
-        Active.IsChecked = false;
-        Frequency.SelectedIndex = 0;
+        RepeatMode.SelectedValue = "NONE";
         Interval.Text = "1";
-        Start.SelectedDate = Planned.SelectedDate ?? DateTime.Today;
+        Start.SelectedDate = Planned.SelectedDate ?? Due.SelectedDate ?? DateTime.Today;
         End.SelectedDate = null;
         await projectTask;
         if (row?.HasRecurrence == true)
@@ -129,8 +306,7 @@ public partial class TaskWorkspace : UserControl
             var data = await api.Read<RuleResponse>($"tasks/{row.Id}/recurrence");
             if (stamp != selection || data.Rule == null) return;
             rule = data.Rule;
-            Active.IsChecked = rule.Active;
-            Frequency.SelectedValue = rule.Frequency;
+            RepeatMode.SelectedValue = rule.Active ? rule.Frequency : "NONE";
             Interval.Text = rule.IntervalCount.ToString();
             Start.SelectedDate = rule.StartDate.ToDateTime(TimeOnly.MinValue);
             End.SelectedDate = rule.EndDate?.ToDateTime(TimeOnly.MinValue);
@@ -201,6 +377,20 @@ public partial class TaskWorkspace : UserControl
                 else filter = "";
                 break;
             case "refresh": break;
+            case "clearStart":
+                syncingTime = true;
+                Planned.SelectedDate = null;
+                SetTime(StartHour, StartMinute, null);
+                syncingTime = false;
+                UpdateAnchorDate();
+                return;
+            case "clearDue":
+                syncingTime = true;
+                Due.SelectedDate = null;
+                SetTime(DueHour, DueMinute, null);
+                syncingTime = false;
+                UpdateAnchorDate();
+                return;
             case "parseDate":
                 await ParseNaturalDate();
                 return;
@@ -209,17 +399,64 @@ public partial class TaskWorkspace : UserControl
                 Quick.Clear();
                 filter = "?inbox=true";
                 break;
+            case "saveChecks":
             case "save":
+                Checks.CommitEdit();
+                Checks.CommitEdit(DataGridEditingUnit.Row, true);
+                var repeatMode = RepeatMode.SelectedValue as string ?? "NONE";
+                var repeat = repeatMode != "NONE";
+                var n = 1;
+                if (repeat && (!int.TryParse(Interval.Text, out n) || n <= 0 ||
+                    Date(Start) == null || Date(End) < Date(Start)))
+                    throw new InvalidOperationException("请检查重复间隔、首期和结束日期");
                 if (Project.SelectedIndex < 0 || Heading.SelectedIndex < 0)
                     throw new InvalidOperationException("请重新选择有效项目和分组");
+                var isSomeday = Someday.IsChecked == true;
+                var isAllDay = !isSomeday && AllDay.IsChecked == true;
+                var plannedDate = isSomeday ? null : Date(Planned);
+                var dueDate = isSomeday ? null : Date(Due);
+                if (isAllDay && plannedDate > dueDate) dueDate = null;
+                var startClock = isAllDay || isSomeday ? null : ReadTime(StartHour, StartMinute);
+                var dueClock = isAllDay || isSomeday ? null : ReadTime(DueHour, DueMinute);
                 var body = new
                 {
                     title = TaskTitle.Text, note = Note.Text, projectId = Project.SelectedValue,
-                    headingId = Heading.SelectedValue, plannedDate = Date(Planned), dueDate = Date(Due),
-                    isSomeday = Someday.IsChecked == true, tagIds = Selected(Assigned)
+                    headingId = Heading.SelectedValue, plannedDate, dueDate,
+                    startTime = startClock,
+                    dueTime = dueClock,
+                    isAllDay, categoryId = CategoryBox.SelectedValue,
+                    checklist = checks,
+                    isSomeday, tagIds = Selected(Assigned)
                 };
-                focus = (current == null ? await api.Send<TaskRow>(HttpMethod.Post, "tasks", body)
-                    : await api.Send<TaskRow>(HttpMethod.Patch, path, body, current.Version)).Id;
+                if (current is { StartTime: not null, DueTime: not null } &&
+                    (body.isAllDay || body.isSomeday || string.IsNullOrWhiteSpace(body.startTime) || string.IsNullOrWhiteSpace(body.dueTime)))
+                {
+                    var pending = await api.Read<TaskPage<JsonElement>>($"personal-schedules/{current.Id}/reminders");
+                    if (pending.Items.Length > 0 && !Confirm($"移除时间或改为全天/待定会取消 {pending.Items.Length} 个待发送的提醒，继续保存？"))
+                        return;
+                }
+                current = current == null ? await api.Send<TaskRow>(HttpMethod.Post, "tasks", body)
+                    : await api.Send<TaskRow>(HttpMethod.Patch, path, body, current.Version);
+                focus = current.Id;
+                if (repeat)
+                {
+                    if (rule == null || !rule.Active || n != rule.IntervalCount ||
+                        Date(Start) != rule.StartDate || Date(End) != rule.EndDate || repeatMode != rule.Frequency)
+                        await api.Send<RuleResponse>(HttpMethod.Put, $"tasks/{focus}/recurrence", new
+                        {
+                            frequency = repeatMode, intervalCount = n, startDate = Date(Start),
+                            endDate = Date(End), active = true
+                        }, rule?.Version);
+                }
+                else if (rule is { Active: true })
+                {
+                    await api.Send<RuleResponse>(HttpMethod.Put, $"tasks/{focus}/recurrence", new
+                    {
+                        frequency = rule.Frequency, intervalCount = rule.IntervalCount,
+                        startDate = rule.StartDate, endDate = rule.EndDate, active = false
+                    }, rule.Version);
+                }
+                filter = singleTask ? "" : filter;
                 break;
             case "addLabel":
                 await api.Send<TagRow>(HttpMethod.Post, "tags", new { name = LabelName.Text });
@@ -228,44 +465,31 @@ public partial class TaskWorkspace : UserControl
                 if (Labels.SelectedItem is not TagRow label) throw new InvalidOperationException("请选择标签");
                 if (key == "rename")
                     await api.Send<TagRow>(HttpMethod.Patch, $"tags/{label.Id}", new { name = LabelName.Text }, label.Version);
-                else if (Confirm($"删除「{label.Name}」并解除任务和项目的标签关联？"))
+                else if (Confirm($"删除「{label.Name}」并解除待办事项和项目的标签关联？"))
                     await api.Send<object>(HttpMethod.Delete, $"tags/{label.Id}", version: label.Version);
                 else return;
                 break;
             case "projectLabels":
-                if (projectLabels == null) throw new InvalidOperationException("请在任务详情选择项目");
+                if (projectLabels == null) throw new InvalidOperationException("请在待办事项详情选择项目");
                 await api.Send<ProjectLabels>(HttpMethod.Put, $"projects/{Project.SelectedValue}/tags",
                     new { tagIds = Selected(ProjectLabelsList) }, projectLabels.Version);
                 break;
+            case "removeCheck": case "up": case "down":
+                int i = Checks.SelectedIndex;
+                if (i < 0 || i >= checks.Count) return;
+                if (key == "removeCheck") checks.RemoveAt(i);
+                else checks.Move(i, Math.Clamp(i + (key == "up" ? -1 : 1), 0, checks.Count - 1));
+                return;
             default:
-                if (current == null) throw new InvalidOperationException("请先选择或保存任务");
+                if (current == null) throw new InvalidOperationException("请先选择或保存待办事项");
                 switch (key)
                 {
                     case "complete":
                         await api.Send<JsonElement>(HttpMethod.Put, path + "/completion", new { completed = current.CompletedAt == null });
                         break;
                     case "delete":
-                        if (!Confirm($"删除「{current.Title}」及其清单？若为重复源任务，也将停用规则。")) return;
+                        if (!Confirm($"删除「{current.Title}」及其清单？若为重复源待办事项，也将停用规则。")) return;
                         await api.Send<object>(HttpMethod.Delete, path, version: current.Version);
-                        break;
-                    case "saveChecks":
-                        Checks.CommitEdit();
-                        Checks.CommitEdit(DataGridEditingUnit.Row, true);
-                        await api.Send<TaskRow>(HttpMethod.Put, path + "/checklist", new { items = checks }, current.Version);
-                        break;
-                    case "removeCheck": case "up": case "down":
-                        int i = Checks.SelectedIndex;
-                        if (i < 0 || i >= checks.Count) return;
-                        if (key == "removeCheck") checks.RemoveAt(i);
-                        else checks.Move(i, Math.Clamp(i + (key == "up" ? -1 : 1), 0, checks.Count - 1));
-                        return;
-                    case "rule":
-                        if (!int.TryParse(Interval.Text, out int n) || n <= 0) throw new InvalidOperationException("请输入正整数间隔");
-                        await api.Send<RuleResponse>(HttpMethod.Put, path + "/recurrence", new
-                        {
-                            frequency = Frequency.SelectedValue, intervalCount = n, startDate = Date(Start),
-                            endDate = Date(End), active = Active.IsChecked == true
-                        }, rule?.Version);
                         break;
                     default: return;
                 }
@@ -276,10 +500,10 @@ public partial class TaskWorkspace : UserControl
             Window.GetWindow(this)?.Close();
             return;
         }
-        if (singleTask && key == "save")
+        if (singleTask && key is ("save" or "saveChecks" or "rule"))
         {
             filter = "";
-            Feedback.Text = "任务已保存。可以继续设置清单和重复计划。";
+            Feedback.Text = "待办事项已保存。";
         }
         if (key is not ("all" or "inbox" or "refresh")) Changed?.Invoke(this, EventArgs.Empty);
         if (singleTask && current == null && key == "projectLabels")
@@ -288,7 +512,7 @@ public partial class TaskWorkspace : UserControl
             Feedback.Text = "项目标签已保存。";
             return;
         }
-        if (singleTask && current == null && key is ("addLabel" or "rename" or "removeLabel"))
+        if (key is ("addLabel" or "rename" or "removeLabel"))
         {
             var selectedTags = Selected(Assigned);
             var projectTags = Selected(ProjectLabelsList);
@@ -303,8 +527,8 @@ public partial class TaskWorkspace : UserControl
 
     /// <summary>
     /// UC28：自然语言日期解析（POST /api/v1/dates/parse）。
-    /// RESOLVED → 回填计划日期并显示解释；AMBIGUOUS → 列出候选日期供用户选择；UNRECOGNIZED → 提示改用日历。
-    /// 解析不写任何业务记录，用户确认（回填）后才在保存任务时写入。
+    /// RESOLVED → 回填开始日期并显示解释；AMBIGUOUS → 列出候选日期供用户选择；UNRECOGNIZED → 提示改用日历。
+    /// 解析不写任何业务记录，用户确认（回填）后才在保存待办事项时写入。
     /// </summary>
     private async Task ParseNaturalDate()
     {

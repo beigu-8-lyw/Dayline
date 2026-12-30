@@ -222,7 +222,7 @@ public partial class MainWindow : Window
                     Margin = new Thickness(4, 0, 6, 0),
                     VerticalAlignment = VerticalAlignment.Center,
                     Child = badgeText,
-                    ToolTip = "逾期任务"
+                    ToolTip = "逾期待办事项"
                 };
                 DockPanel.SetDock(badge, Dock.Right);
                 row.Children.Add(badge);
@@ -281,6 +281,7 @@ public partial class MainWindow : Window
         Symbol.Visibility = Visibility.Visible;
         ProgressRing.Visibility = Visibility.Collapsed;
         foreach (var (name, glyph, color) in new[] {
+            ("待办事项", "\uE73A", AccentBlue),
             ("收件箱", "\uE8B7", AccentBlue),
             ("今天", "\uE735", AccentOrange),
             ("即将到来", "\uE787", AccentRed),

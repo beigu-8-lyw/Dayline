@@ -1,6 +1,7 @@
 using System.Net.Http;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 
 namespace Dayline.Client;
 
@@ -65,7 +66,18 @@ public partial class ProjectWindow : Window
         Editor.Visibility = Details.Visibility = Visibility.Collapsed;
         Caption.Text = Filter == All ? "暂无项目" : $"「{Filter.Name}」暂无项目";
         if (Projects.SelectedItem is not ProjectSummary row) return;
-        detail = await api.Read<ProjectDetail>($"projects/{row.Id}");
+        var detailTask = api.Read<ProjectDetail>($"projects/{row.Id}");
+        var tasksTask = api.Read<TaskPage<TaskRow>>($"tasks?projectId={row.Id}");
+        var labelsTask = api.Read<TaskPage<TagRow>>("tags");
+        await Task.WhenAll(detailTask, tasksTask, labelsTask);
+        detail = await detailTask;
+        var fullTasks = (await tasksTask).Items.ToDictionary(t => t.Id);
+        var labels = (await labelsTask).Items;
+        var orderedTasks = detail.Tasks
+            .Select(t => fullTasks.TryGetValue(t.Id, out var full)
+                ? full
+                : new TaskRow(t.Id, t.Title, null, null, null, false, t.CompletedAt, row.Id, t.HeadingId, [], [], false, 1))
+            .ToArray();
         var p = detail.Project;
         var active = p.Status == "ACTIVE";
         Caption.Text = active ? "项目详情" : "日志簿 · 只读";
@@ -77,7 +89,7 @@ public partial class ProjectWindow : Window
         Complete.Visibility = Archive.Visibility = OpenTasks.Visibility = HeadingEditor.Visibility =
             active ? Visibility.Visible : Visibility.Collapsed;
         Save.Content = "保存项目";
-        ProgressText.Text = detail.Progress == null ? "暂无任务" :
+        ProgressText.Text = detail.Progress == null ? "暂无待办事项" :
             $"已完成 {detail.Completed} / {detail.Total}    {detail.Progress:P0}";
         Progress.Value = detail.Progress ?? 0;
         Progress.Visibility = detail.Progress == null ? Visibility.Collapsed : Visibility.Visible;
@@ -85,36 +97,138 @@ public partial class ProjectWindow : Window
         Headings.SelectedIndex = detail.Headings.Length > 0 ? 0 : -1;
         FillHeading();
         TaskGroups.Children.Clear();
-        var groups = detail.Tasks.ToLookup(t => t.HeadingId);
-        foreach (var h in detail.Headings) AddGroup(h.Label, groups[h.Id]);
-        AddGroup("未分组", groups[null]);
+        var groups = orderedTasks.ToLookup(t => t.HeadingId);
+        foreach (var h in detail.Headings) AddGroup(h.Label, groups[h.Id], labels, active);
+        AddGroup("未分组", groups[null], labels, active);
     }
 
-    private void AddGroup(string label, IEnumerable<ProjectTask> tasks)
+    private void AddGroup(string label, IEnumerable<TaskRow> tasks, TagRow[] labels, bool active)
     {
         TaskGroups.Children.Add(new TextBlock
         {
             Text = label,
             FontWeight = FontWeights.SemiBold,
             FontSize = 13.5,
-            Foreground = (System.Windows.Media.Brush)FindResource("AppleTextSecondaryBrush"),
+            Foreground = (Brush)FindResource("AppleTextSecondaryBrush"),
             Margin = new Thickness(2, 10, 2, 4),
             TextWrapping = TextWrapping.Wrap
         });
         foreach (var task in tasks)
         {
             var done = task.CompletedAt != null;
-            var item = new TextBlock
+            var topRow = new DockPanel();
+
+            var suite = ProjectTaskControls.CreateActionSuite(
+                api,
+                task,
+                labels,
+                editable: active,
+                onChanged: () => Run(ShowProject),
+                onError: msg => Error.Text = msg);
+            DockPanel.SetDock(suite.AddCheckButton, Dock.Right);
+            topRow.Children.Add(suite.AddCheckButton);
+            DockPanel.SetDock(suite.TagButton, Dock.Right);
+            topRow.Children.Add(suite.TagButton);
+
+            var toggle = new CheckBox
             {
-                Text = (done ? "✓  " : "○  ") + task.Title,
-                Foreground = (System.Windows.Media.Brush)FindResource(done ? "AppleTextTertiaryBrush" : "AppleTextPrimaryBrush"),
-                Margin = new Thickness(10, 3, 2, 3),
+                IsChecked = done,
+                IsEnabled = active,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(2, 0, 8, 0),
+                ToolTip = done ? "撤销完成" : "完成待办事项"
+            };
+            toggle.Click += async (_, _) =>
+            {
+                toggle.IsChecked = done;
+                await Run(async () =>
+                {
+                    await api.Send<object>(HttpMethod.Put, $"tasks/{task.Id}/completion", new { completed = !done });
+                    await ShowProject();
+                });
+            };
+            DockPanel.SetDock(toggle, Dock.Left);
+            topRow.Children.Add(toggle);
+
+            var summary = new WrapPanel { VerticalAlignment = VerticalAlignment.Center };
+            if (task.When.Length > 0)
+            {
+                summary.Children.Add(BuildMiniPill(task.When, "#6E6E73", "#F2F2F7", new Thickness(0, 0, 6, 0)));
+            }
+            var title = new TextBlock
+            {
+                Text = task.Title,
+                Foreground = (Brush)FindResource(done ? "AppleTextTertiaryBrush" : "AppleTextPrimaryBrush"),
+                VerticalAlignment = VerticalAlignment.Center,
                 TextWrapping = TextWrapping.Wrap
             };
-            if (done) item.TextDecorations = TextDecorations.Strikethrough;
-            TaskGroups.Children.Add(item);
+            if (done) title.TextDecorations = TextDecorations.Strikethrough;
+            summary.Children.Add(title);
+
+            if (task.HasRecurrence)
+            {
+                summary.Children.Add(new TextBlock
+                {
+                    Text = "  ↻",
+                    FontSize = 13,
+                    Foreground = (Brush)FindResource("AppleBlueBrush"),
+                    VerticalAlignment = VerticalAlignment.Center
+                });
+            }
+            if (task.Checklist.Length > 0)
+            {
+                summary.Children.Add(new TextBlock
+                {
+                    Text = $"  {task.Checklist.Count(c => c.IsChecked)}/{task.Checklist.Length}",
+                    FontSize = 12,
+                    Foreground = (Brush)FindResource("AppleTextTertiaryBrush"),
+                    VerticalAlignment = VerticalAlignment.Center
+                });
+            }
+            foreach (var tag in labels.Where(l => task.Tags.Contains(l.Id)))
+            {
+                summary.Children.Add(BuildMiniPill(tag.Name, "#6E6E73", "#EFEFF4", new Thickness(6, 0, 0, 0)));
+            }
+            topRow.Children.Add(summary);
+
+            var cardContent = new StackPanel();
+            cardContent.Children.Add(topRow);
+            cardContent.Children.Add(suite.ChecklistSection);
+
+            var normalBg = (Brush)FindResource("AppleSubtleSurfaceBrush");
+            var hoverBg = (Brush)FindResource("AppleSidebarBrush");
+            var card = new Border
+            {
+                Background = normalBg,
+                BorderBrush = (Brush)FindResource("AppleCardBorderBrush"),
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(9),
+                Padding = new Thickness(10, 6, 10, 6),
+                Margin = new Thickness(2, 2, 2, 2),
+                Child = cardContent
+            };
+            card.MouseEnter += (_, _) => card.Background = hoverBg;
+            card.MouseLeave += (_, _) => card.Background = normalBg;
+            TaskGroups.Children.Add(card);
         }
     }
+
+    private static Border BuildMiniPill(string text, string fgHex, string bgHex, Thickness margin) =>
+        new()
+        {
+            Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString(bgHex)),
+            CornerRadius = new CornerRadius(9),
+            Padding = new Thickness(7, 1.5, 7, 1.5),
+            Margin = margin,
+            VerticalAlignment = VerticalAlignment.Center,
+            Child = new TextBlock
+            {
+                Text = text,
+                FontSize = 11.5,
+                FontWeight = FontWeights.Medium,
+                Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString(fgHex))
+            }
+        };
 
     private void HeadingChanged(object sender, SelectionChangedEventArgs e) => FillHeading();
 
@@ -166,7 +280,7 @@ public partial class ProjectWindow : Window
                 return;
             case "deleteArea":
                 var ids = index.Projects.Where(x => x.AreaId == Filter.Id).Select(x => x.Id).ToArray();
-                if (Ask($"删除领域“{Filter.Name}”？共 {ids.Length} 个项目（含日志簿）将移至无分区，任务全部保留。") != MessageBoxResult.Yes) return;
+                if (Ask($"删除领域“{Filter.Name}”？共 {ids.Length} 个项目（含日志簿）将移至无分区，待办事项全部保留。") != MessageBoxResult.Yes) return;
                 await api.Send<object>(HttpMethod.Post, $"areas/{Filter.Id}/delete",
                     new { action = "keep", affectedIds = ids }, Filter.Version);
                 await Refresh(None, p?.Id);
@@ -180,7 +294,7 @@ public partial class ProjectWindow : Window
                 return;
             case "complete":
             case "archive":
-                if (Ask($"确认{(key == "complete" ? "完成" : "归档")}“{p!.Title}”？项目和任务将移至只读日志簿，项目内源任务将停止重复。") != MessageBoxResult.Yes) return;
+                if (Ask($"确认{(key == "complete" ? "完成" : "归档")}“{p!.Title}”？项目和待办事项将移至只读日志簿，项目内源待办事项将停止重复。") != MessageBoxResult.Yes) return;
                 await api.Send<object>(HttpMethod.Post, $"{path}/{key}", version: p.Version);
                 break;
             case "addHeading":
@@ -197,8 +311,8 @@ public partial class ProjectWindow : Window
             case "deleteWithTasks":
                 var tasks = detail!.Tasks.Where(t => t.HeadingId == h!.Id).ToArray();
                 var delete = key == "deleteWithTasks";
-                var impact = delete ? $"将一并删除 {tasks.Length} 项任务并停止其重复规则" :
-                    $"将保留 {tasks.Length} 项任务并移至原项目未分组区";
+                var impact = delete ? $"将一并删除 {tasks.Length} 项待办事项并停止其重复规则" :
+                    $"将保留 {tasks.Length} 项待办事项并移至原项目未分组区";
                 if (Ask($"删除分组“{h!.Title}”？{impact}。") != MessageBoxResult.Yes) return;
                 await api.Send<object>(HttpMethod.Post, $"{path}/headings/{h.Id}/delete",
                     new { action = delete ? "delete" : "keep",

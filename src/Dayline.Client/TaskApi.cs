@@ -40,10 +40,28 @@ public record Targets(TaskTarget[] Projects, TaskTarget[] Headings);
 public record TagRow(Guid Id, string Name, long Version);
 public record TaskRow(Guid Id, string Title, string? Note, DateOnly? PlannedDate, DateOnly? DueDate,
     bool IsSomeday, DateTime? CompletedAt, Guid? ProjectId, Guid? HeadingId, Guid[] Tags,
-    CheckRow[] Checklist, bool HasRecurrence, long Version)
+    CheckRow[] Checklist, bool HasRecurrence, long Version,
+    TimeOnly? StartTime = null, TimeOnly? DueTime = null, bool IsAllDay = false, Guid? CategoryId = null)
 {
+    public bool IsOverdue(DateTime now) => CompletedAt == null && DueDate is DateOnly date &&
+        date.ToDateTime(DueTime ?? TimeOnly.MaxValue) < now;
+
+    public string When
+    {
+        get
+        {
+            string Stamp(DateOnly? day, TimeOnly? time) => day?.ToString("M月d日") +
+                (time == null ? "" : " " + time.Value.ToString("HH:mm"));
+            var start = Stamp(PlannedDate, StartTime);
+            var end = Stamp(DueDate, DueTime);
+            var range = PlannedDate == null ? (DueDate == null ? "" : "截止 " + end) :
+                DueDate == null ? "开始 " + start : start == end ? start : start + " – " + end;
+            return (IsAllDay ? "全天 " : "") + range;
+        }
+    }
+
     public string Summary => $"{(CompletedAt == null ? "○" : "✓")}  {Title}";
-    public string Info => $"{PlannedDate:MM/dd} {(HasRecurrence ? "重复 " : "")}{(Checklist.Length > 0 ? $"清单 {Checklist.Count(x => x.IsChecked)}/{Checklist.Length}" : "")} {(string.IsNullOrWhiteSpace(Note) ? "" : "备注")}";
+    public string Info => $"{When} {(HasRecurrence ? "重复 " : "")}{(Checklist.Length > 0 ? $"清单 {Checklist.Count(x => x.IsChecked)}/{Checklist.Length}" : "")} {(string.IsNullOrWhiteSpace(Note) ? "" : "备注")}";
 }
 public class CheckRow
 {

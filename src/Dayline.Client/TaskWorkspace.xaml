@@ -1,7 +1,7 @@
 <UserControl x:Class="Dayline.Client.TaskWorkspace"
  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
- MinWidth="720" MinHeight="490" Background="#FFFFFF" Foreground="#1D1D1F"
+ MinWidth="760" MinHeight="520" Background="#FFFFFF" Foreground="#1D1D1F"
  FontFamily="Segoe UI Variable, Microsoft YaHei UI, Segoe UI" FontSize="14"
  UseLayoutRounding="True" SnapsToDevicePixels="True" TextOptions.TextFormattingMode="Ideal">
  <UserControl.Resources>
@@ -41,7 +41,7 @@
 
   <!-- Standalone Workspace Top Bar -->
   <DockPanel Name="TaskTools" DockPanel.Dock="Top" Margin="0,0,0,14">
-   <TextBlock Style="{StaticResource ApplePageTitleText}" FontSize="22" Text="任务"
+   <TextBlock Style="{StaticResource ApplePageTitleText}" FontSize="22" Text="待办事项"
               VerticalAlignment="Center" Margin="0,0,16,0"/>
    <Button DockPanel.Dock="Right" Tag="projects" Margin="6,0,0,0">个人项目</Button>
    <Button DockPanel.Dock="Right" Tag="refresh" Margin="6,0,0,0">刷新</Button>
@@ -76,7 +76,7 @@
 
   <!-- Segmented Inspector Tabs -->
   <TabControl Padding="2,14,2,2">
-   <TabItem Header="任务详情">
+   <TabItem Header="待办事项详情">
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
      <StackPanel Margin="2,0,4,0">
       <TextBlock Text="标题" Style="{StaticResource AppleFieldLabelText}"/>
@@ -91,39 +91,108 @@
        <ComboBox Name="Heading" DisplayMemberPath="Title" SelectedValuePath="Id" MinWidth="150"/>
       </WrapPanel>
 
-      <WrapPanel Margin="0,2,0,0">
-       <StackPanel>
-        <TextBlock Text="计划日期" Style="{StaticResource AppleFieldLabelText}"/>
-        <DatePicker Name="Planned"/>
-       </StackPanel>
-       <StackPanel>
-        <TextBlock Text="截止日期" Style="{StaticResource AppleFieldLabelText}"/>
-        <DatePicker Name="Due"/>
-       </StackPanel>
-       <CheckBox Name="Someday" VerticalAlignment="Center" Margin="6,12,0,10">待定</CheckBox>
-      </WrapPanel>
-
-      <Border Background="{StaticResource AppleSidebarBrush}" BorderBrush="{StaticResource AppleCardBorderBrush}"
+      <Border Background="{StaticResource AppleSubtleSurfaceBrush}" BorderBrush="{StaticResource AppleCardBorderBrush}"
               BorderThickness="1" CornerRadius="10" Padding="12,10" Margin="0,2,0,12">
+       <StackPanel>
+        <DockPanel Margin="0,0,0,10">
+         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+          <CheckBox Name="AllDay" Checked="AllDayChanged" Unchecked="AllDayChanged" Margin="0,0,16,0">全天</CheckBox>
+          <CheckBox Name="Someday" Checked="SomedayChanged" Unchecked="SomedayChanged">待定</CheckBox>
+         </StackPanel>
+         <TextBlock Text="时间安排" Style="{StaticResource AppleFieldLabelText}" Margin="0" VerticalAlignment="Center"/>
+        </DockPanel>
+
+        <!-- 开始时间（单行：日期 + 时间） -->
+        <WrapPanel Name="StartRow" VerticalAlignment="Center" Margin="0,0,0,8">
+         <TextBlock Text="开始时间" Width="64" VerticalAlignment="Center" FontSize="13"
+                    Foreground="{StaticResource AppleTextSecondaryBrush}"/>
+         <DatePicker Name="Planned" Width="146" Margin="0,0,8,0" SelectedDateChanged="PlannedDateChanged"/>
+         <ComboBox Name="StartHour" Width="68" MinWidth="68" Margin="0" SelectionChanged="StartHourChanged" ToolTip="开始小时"/>
+         <TextBlock Text=":" VerticalAlignment="Center" Margin="5,0" FontWeight="SemiBold"
+                    Foreground="{StaticResource AppleTextSecondaryBrush}"/>
+         <ComboBox Name="StartMinute" Width="68" MinWidth="68" Margin="0,0,6,0" SelectionChanged="StartMinuteChanged" ToolTip="开始分钟"/>
+         <Button Tag="clearStart" Style="{StaticResource SmallGhostButton}" Margin="0" Padding="8,4"
+                 Foreground="{StaticResource AppleTextTertiaryBrush}" ToolTip="清空开始日期与时间">清空</Button>
+        </WrapPanel>
+
+        <!-- 截止时间（单行：日期 + 时间） -->
+        <WrapPanel Name="DueRow" VerticalAlignment="Center">
+         <TextBlock Text="截止时间" Width="64" VerticalAlignment="Center" FontSize="13"
+                    Foreground="{StaticResource AppleTextSecondaryBrush}"/>
+         <DatePicker Name="Due" Width="146" Margin="0,0,8,0" SelectedDateChanged="DueDateChanged"/>
+         <ComboBox Name="DueHour" Width="68" MinWidth="68" Margin="0" SelectionChanged="DueHourChanged" ToolTip="截止小时"/>
+         <TextBlock Text=":" VerticalAlignment="Center" Margin="5,0" FontWeight="SemiBold"
+                    Foreground="{StaticResource AppleTextSecondaryBrush}"/>
+         <ComboBox Name="DueMinute" Width="68" MinWidth="68" Margin="0,0,6,0" SelectionChanged="DueMinuteChanged" ToolTip="截止分钟"/>
+         <Button Tag="clearDue" Style="{StaticResource SmallGhostButton}" Margin="0" Padding="8,4"
+                 Foreground="{StaticResource AppleTextTertiaryBrush}" ToolTip="清空截止日期与时间">清空</Button>
+        </WrapPanel>
+
+        <TextBlock Name="TimeModeHint" Text="勾选「全天」或「待定」后将锁定开始与截止时间；日期与具体时间均支持单独留空。"
+                   Style="{StaticResource AppleMetaText}" Margin="0,8,0,0" TextWrapping="Wrap"/>
+       </StackPanel>
+      </Border>
+
+      <Border Name="NaturalDateCard" Background="{StaticResource AppleSidebarBrush}" BorderBrush="{StaticResource AppleCardBorderBrush}"
+              BorderThickness="1" CornerRadius="10" Padding="12,10" Margin="0,0,0,12">
        <StackPanel>
         <TextBlock Text="自然语言日期" Style="{StaticResource AppleFieldLabelText}"/>
         <WrapPanel VerticalAlignment="Center">
          <TextBox Name="NaturalDate" Width="210" Margin="0,0,8,0"
                   ToolTip="例如：两周后 / 明天 / 本月最后一个周三 / 2026-12-25"/>
-         <Button Tag="parseDate" Margin="0">解析并填入计划日期</Button>
+         <Button Tag="parseDate" Margin="0">解析并填入开始日期</Button>
         </WrapPanel>
         <TextBlock Name="DateHint" TextWrapping="Wrap" FontSize="12"
                    Foreground="{StaticResource AppleTextSecondaryBrush}" Margin="2,6,0,0"/>
        </StackPanel>
       </Border>
 
-      <TextBlock Text="任务标签（可多选）" Style="{StaticResource AppleFieldLabelText}"/>
+      <!-- 重复（内置于待办事项详情） -->
+      <Border Background="{StaticResource AppleSubtleSurfaceBrush}" BorderBrush="{StaticResource AppleCardBorderBrush}"
+              BorderThickness="1" CornerRadius="10" Padding="12,10" Margin="0,0,0,12">
+       <StackPanel>
+        <DockPanel>
+         <ComboBox Name="RepeatMode" DockPanel.Dock="Right" Width="150" Margin="0"
+                   SelectedValuePath="Tag" SelectionChanged="RepeatModeChanged">
+          <ComboBoxItem Tag="NONE">不重复</ComboBoxItem>
+          <ComboBoxItem Tag="DAILY">按天重复</ComboBoxItem>
+          <ComboBoxItem Tag="WEEKLY">按周重复</ComboBoxItem>
+          <ComboBoxItem Tag="MONTHLY">按月重复</ComboBoxItem>
+          <ComboBoxItem Tag="YEARLY">按年重复</ComboBoxItem>
+         </ComboBox>
+         <TextBlock Text="重复周期" Style="{StaticResource AppleFieldLabelText}" Margin="0" VerticalAlignment="Center"/>
+        </DockPanel>
+
+        <StackPanel Name="RepeatDetailsPanel" Visibility="Collapsed" Margin="0,10,0,0">
+         <WrapPanel VerticalAlignment="Center" Margin="0,0,0,8">
+          <TextBlock Text="每" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="{StaticResource AppleTextSecondaryBrush}"/>
+          <TextBox Name="Interval" Width="64" Text="1" Margin="0,0,8,0"/>
+          <TextBlock Name="RepeatUnit" Text="天" VerticalAlignment="Center" Foreground="{StaticResource AppleTextPrimaryBrush}"/>
+         </WrapPanel>
+         <WrapPanel VerticalAlignment="Center">
+          <StackPanel Margin="0,0,14,0">
+           <TextBlock Text="首期日期" Style="{StaticResource AppleFieldLabelText}"/>
+           <DatePicker Name="Start" Width="146" Margin="0"/>
+          </StackPanel>
+          <StackPanel>
+           <TextBlock Text="结束日期（可留空）" Style="{StaticResource AppleFieldLabelText}"/>
+           <DatePicker Name="End" Width="146" Margin="0"/>
+          </StackPanel>
+         </WrapPanel>
+        </StackPanel>
+       </StackPanel>
+      </Border>
+
+      <TextBlock Text="分类" Style="{StaticResource AppleFieldLabelText}"/>
+      <ComboBox Name="CategoryBox" DisplayMemberPath="Name" SelectedValuePath="Id"/>
+
+      <TextBlock Text="待办事项标签（可多选）" Style="{StaticResource AppleFieldLabelText}"/>
       <ListBox Name="Assigned" SelectionMode="Multiple" DisplayMemberPath="Name" Height="78" Margin="0,0,0,14"/>
 
       <WrapPanel Margin="0,2,0,4">
-       <Button Tag="save" Style="{StaticResource WorkspacePrimaryButton}">保存任务</Button>
+       <Button Tag="save" Style="{StaticResource WorkspacePrimaryButton}">保存待办事项</Button>
        <Button Tag="complete" Name="Toggle">完成</Button>
-       <Button Tag="delete" Style="{StaticResource WorkspaceDangerButton}">删除任务</Button>
+       <Button Tag="delete" Style="{StaticResource WorkspaceDangerButton}">删除待办事项</Button>
       </WrapPanel>
      </StackPanel>
     </ScrollViewer>
@@ -139,7 +208,7 @@
      </WrapPanel>
      <TextBlock DockPanel.Dock="Top" Margin="2,0,2,10" FontSize="13"
                 Foreground="{StaticResource AppleTextSecondaryBrush}"
-                Text="在空白行新增检查项。全部勾选不会自动完成任务。" TextWrapping="Wrap"/>
+                Text="在空白行新增检查项。全部勾选不会自动完成待办事项。" TextWrapping="Wrap"/>
      <DataGrid Name="Checks" AutoGenerateColumns="False" CanUserSortColumns="False" SelectionMode="Single">
       <DataGrid.Columns>
        <DataGridCheckBoxColumn Header="已核对" Binding="{Binding IsChecked}" Width="70"/>
@@ -147,28 +216,6 @@
       </DataGrid.Columns>
      </DataGrid>
     </DockPanel>
-   </TabItem>
-
-   <TabItem Header="重复">
-    <StackPanel Margin="2,4,4,0">
-     <CheckBox Name="Active" Margin="0,4,0,16">启用重复计划</CheckBox>
-     <TextBlock Text="重复周期" Style="{StaticResource AppleFieldLabelText}"/>
-     <WrapPanel VerticalAlignment="Center" Margin="0,0,0,6">
-      <TextBlock Text="每" VerticalAlignment="Center" Margin="0,0,8,10" Foreground="{StaticResource AppleTextSecondaryBrush}"/>
-      <TextBox Name="Interval" Width="68" Text="1" Margin="0,0,8,10"/>
-      <ComboBox Name="Frequency" SelectedIndex="0" SelectedValuePath="Tag" Width="96">
-       <ComboBoxItem Tag="DAILY">天</ComboBoxItem>
-       <ComboBoxItem Tag="WEEKLY">周</ComboBoxItem>
-       <ComboBoxItem Tag="MONTHLY">月</ComboBoxItem>
-       <ComboBoxItem Tag="YEARLY">年</ComboBoxItem>
-      </ComboBox>
-     </WrapPanel>
-     <TextBlock Text="首期日期" Style="{StaticResource AppleFieldLabelText}"/>
-     <DatePicker Name="Start" HorizontalAlignment="Left"/>
-     <TextBlock Text="结束日期（可留空）" Style="{StaticResource AppleFieldLabelText}" Margin="1,4,0,5"/>
-     <DatePicker Name="End" HorizontalAlignment="Left"/>
-     <Button Tag="rule" Style="{StaticResource WorkspacePrimaryButton}" HorizontalAlignment="Left" Margin="0,8,0,0">保存重复计划</Button>
-    </StackPanel>
    </TabItem>
 
    <TabItem Header="标签">
