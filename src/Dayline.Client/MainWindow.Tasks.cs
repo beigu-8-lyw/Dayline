@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
 
 namespace Dayline.Client;
 
@@ -15,7 +16,7 @@ public partial class MainWindow
     private static readonly (string Name, string Path)[] SmartViewList =
     {
         ("今天", "today"), ("即将到来", "upcoming"), ("截止", "deadlines"), ("收件箱", "inbox"),
-        ("随时", "anytime"), ("某天", "someday"), ("日志簿", "logbook")
+        ("随时", "anytime"), ("待定", "someday"), ("日志簿", "logbook")
     };
 
     private Dictionary<string, SmartViewSnapshot> viewSnapshots = new();
@@ -65,7 +66,7 @@ public partial class MainWindow
             "项目" => t.ProjectId == project,
             "日志簿" => t.CompletedAt != null,
             _ when t.CompletedAt != null => false,
-            "某天" => t.IsSomeday,
+            "待定" => t.IsSomeday,
             _ when t.IsSomeday => false,
             "收件箱" => t.ProjectId == null,
             "今天" => t.PlannedDate <= today || t.DueDate <= today,
@@ -81,22 +82,23 @@ public partial class MainWindow
         var labels = (await api.Read<TaskPage<TagRow>>("tags")).Items;
         var available = labels.Where(l => rows.Any(r => r.Tags.Contains(l.Id))).ToArray();
         if (!available.Any(l => l.Id == tag)) tag = null;
-        var tabs = new WrapPanel { Margin = new Thickness(0,8,0,0) };
+        var tabs = new WrapPanel { Margin = new Thickness(0, 4, 0, 4) };
         void Tab(string name, Guid? id)
         {
-            var b = ActionButton(name, () => { tag = id; return Render(); });
-            b.Background = Ink(tag == id ? "#E0E5EA" : "#FFFFFF");
-            b.Foreground = Ink(tag == id ? "#343A41" : "#717982");
-            b.Padding = new Thickness(11,3,11,3);
-            b.Margin = new Thickness(0,0,6,0);
-            b.FontSize = 13;
+            var active = tag == id;
+            var b = ActionButton(name, () => { tag = id; return Render(); }, "CapsuleFilterButton");
+            b.Background = Ink(active ? AccentBlueSoft : SurfaceSidebar);
+            b.Foreground = Ink(active ? AccentBlue : InkSecondary);
+            if (active) b.FontWeight = FontWeights.SemiBold;
+            b.Margin = new Thickness(0, 0, 6, 4);
             tabs.Children.Add(b);
         }
         Tab("全部", null);
         foreach (var l in available) Tab(l.Name, l.Id);
-        var more = ActionButton("•••", () => EditTask(null));
+        var more = ActionButton("•••", () => EditTask(null), "CapsuleFilterButton");
         more.ToolTip = "打开任务编辑器";
-        more.Foreground = Ink("#9BA1AA");
+        more.Foreground = Ink(InkTertiary);
+        more.Margin = new Thickness(0, 0, 0, 4);
         tabs.Children.Add(more);
         Body.Children.Add(tabs);
         if (tag is Guid selected) rows = rows.Where(t => t.Tags.Contains(selected)).ToArray();
@@ -128,8 +130,8 @@ public partial class MainWindow
                 ProgressFill.Data = progress switch
                 {
                     0 => null,
-                    1 => new System.Windows.Media.EllipseGeometry(new Point(12, 12), 8, 8),
-                    _ => System.Windows.Media.Geometry.Parse(FormattableString.Invariant(
+                    1 => new EllipseGeometry(new Point(12, 12), 8, 8),
+                    _ => Geometry.Parse(FormattableString.Invariant(
                         $"M12,12 L12,4 A8,8 0 {(progress > 0.5 ? 1 : 0)} 1 {12 + 8 * Math.Sin(angle)},{12 - 8 * Math.Cos(angle)} Z"))
                 };
             }
@@ -167,16 +169,22 @@ public partial class MainWindow
         if (rows.Length == 0)
         {
             Section("任务");
-            Line(Text(page == "搜索" ? "没有匹配的任务" : "这里还没有任务", "#808995"),
-                ActionButton("＋ 新建任务", () => EditTask(null)));
+            var emptyText = Text(page == "搜索" ? "没有匹配的任务" : "这里还没有任务", InkTertiary);
+            emptyText.Margin = new Thickness(0, 0, 12, 0);
+            Line(emptyText, ActionButton("＋ 新建任务", () => EditTask(null), "SecondaryButton"));
         }
     }
 
     private void TaskLine(TaskRow item, TagRow[] labels)
     {
-        var row = new DockPanel { Margin = new Thickness(0,1,0,1) };
-        var toggle = new CheckBox { IsChecked = item.CompletedAt != null, VerticalAlignment = VerticalAlignment.Center,
-            ToolTip = item.CompletedAt == null ? "完成任务" : "撤销完成" };
+        var row = new DockPanel();
+        var toggle = new CheckBox
+        {
+            IsChecked = item.CompletedAt != null,
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(2, 0, 6, 0),
+            ToolTip = item.CompletedAt == null ? "完成任务" : "撤销完成"
+        };
         toggle.Click += async (_, _) =>
         {
             toggle.IsChecked = item.CompletedAt != null;
@@ -187,30 +195,37 @@ public partial class MainWindow
             });
         };
         row.Children.Add(toggle);
-        var content = new WrapPanel();
+        var content = new WrapPanel { VerticalAlignment = VerticalAlignment.Center };
         if ((item.DueDate ?? item.PlannedDate) is DateOnly date)
         {
             var late = item.CompletedAt == null && date < DateOnly.FromDateTime(Today);
-            content.Children.Add(new Border { Background = Ink(late ? "#FFEBEF" : "#EEF0F3"), CornerRadius = new CornerRadius(3),
-                Padding = new Thickness(5,1,5,1), Margin = new Thickness(0,0,7,0),
-                Child = Text(date.ToString("M月d日"), late ? "#C13E54" : "#69717C", 12) });
+            content.Children.Add(Pill(
+                date.ToString("M月d日"),
+                late ? AccentRed : InkSecondary,
+                late ? AccentRedSoft : SurfaceSecondary,
+                new Thickness(0, 0, 8, 0)));
         }
-        var title = Text(item.Title);
-        if (item.CompletedAt != null) { title.TextDecorations = TextDecorations.Strikethrough; title.Foreground = Ink("#89919A"); }
+        var title = Text(item.Title, InkPrimary, 14);
+        if (item.CompletedAt != null)
+        {
+            title.TextDecorations = TextDecorations.Strikethrough;
+            title.Foreground = Ink(InkTertiary);
+        }
         content.Children.Add(title);
-        if (item.HasRecurrence) content.Children.Add(Text("  ↻", "#6C89AB"));
-        if (!string.IsNullOrWhiteSpace(item.Note)) content.Children.Add(Text("  ▤", "#909AA6"));
-        if (item.Checklist.Length > 0) content.Children.Add(Text($"  {item.Checklist.Count(c => c.IsChecked)}/{item.Checklist.Length}", "#808995", 12));
+        if (item.HasRecurrence) content.Children.Add(Text("  ↻", AccentBlue, 13));
+        if (!string.IsNullOrWhiteSpace(item.Note)) content.Children.Add(Text("  ▤", InkTertiary, 12.5));
+        if (item.Checklist.Length > 0)
+            content.Children.Add(Text($"  {item.Checklist.Count(c => c.IsChecked)}/{item.Checklist.Length}", InkTertiary, 12));
         foreach (var label in labels.Where(l => item.Tags.Contains(l.Id)))
-            content.Children.Add(new Border { Child = Text(label.Name, "#737F8A", 11), CornerRadius = new CornerRadius(9),
-                BorderThickness = new Thickness(1), BorderBrush = Ink("#DADEE4"), Margin = new Thickness(8,0,0,0), Padding = new Thickness(6,0,6,0) });
+            content.Children.Add(Pill(label.Name, InkSecondary, SurfaceSidebar, new Thickness(8, 0, 0, 0)));
         var open = ActionButton(content, () => EditTask(item));
         open.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+        open.Padding = new Thickness(8, 6, 8, 6);
+        open.Foreground = Ink(InkPrimary);
         open.ToolTip = item.Note;
         row.Children.Add(open);
-        Body.Children.Add(row);
+        Body.Children.Add(CardRow(row, hoverable: true));
     }
-
 
     private static string HitLabel(string type) => type switch
     {
@@ -221,17 +236,26 @@ public partial class MainWindow
     private async Task SearchPageView()
     {
         Symbol.Text = "\uE721";
-        Symbol.Foreground = Ink("#1476EF");
+        Symbol.Foreground = Ink(AccentBlue);
         Caption.Text = "搜索任务";
-        var field = new TextBox { Text = query, MinWidth = 280, ToolTip = "搜索标题、备注、项目与标签；支持「明天」「截止日期」「重复」" };
+        var field = new TextBox
+        {
+            Text = query,
+            MinWidth = 320,
+            Margin = new Thickness(0, 0, 8, 0),
+            Style = StyleOf("AppleFilledTextBoxStyle"),
+            ToolTip = "搜索标题、备注、项目与标签；支持「明天」「截止日期」「重复」"
+        };
         async Task Search() { query = field.Text.Trim(); tag = null; await Render(); }
         field.KeyDown += async (_, args) => { if (args.Key == Key.Enter) await Run(Search); };
-        Line(field, ActionButton("搜索", Search));
+        Line(field, ActionButton("搜索", Search, "PrimaryButton"));
         field.Focus();
         field.CaretIndex = query.Length;
         if (query.Length == 0)
         {
-            Line(Text("输入关键词搜索本人任务、项目、分组与标签；「明天」「截止日期」「重复」可直达对应视图。", "#808995"));
+            var hint = Text("输入关键词搜索本人任务、项目、分组与标签；「明天」「截止日期」「重复」可直达对应视图。", InkTertiary, 13);
+            hint.Margin = new Thickness(2, 6, 0, 0);
+            Line(hint);
             return;
         }
 
@@ -249,7 +273,7 @@ public partial class MainWindow
                     .Where(t => t != null).Cast<TaskRow>().ToArray();
                 Subtitle.Text = $"重复任务    ·    {rows.Length} 项";
                 Section("重复任务");
-                if (rows.Length == 0) Line(Text("没有启用中的重复任务", "#808995"));
+                if (rows.Length == 0) Line(Text("没有启用中的重复任务", InkTertiary));
                 foreach (var item in rows) TaskLine(item, labels);
                 return;
             }
@@ -258,7 +282,7 @@ public partial class MainWindow
         var items = result.Items ?? [];
         Subtitle.Text = $"搜索结果    ·    {items.Length} 项";
         Section("搜索结果");
-        if (items.Length == 0) Line(Text("没有匹配的结果", "#808995"));
+        if (items.Length == 0) Line(Text("没有匹配的结果", InkTertiary));
         foreach (var hit in items)
         {
             if (hit.Type == "task" && tasks.FirstOrDefault(t => t.Id == hit.Id) is { } row)
@@ -266,7 +290,7 @@ public partial class MainWindow
             else if (hit.Type == "project")
                 Line(ActionButton($"{hit.Title}（个人项目）", () => Navigate("项目", hit.Id)));
             else
-                Line(Text($"{HitLabel(hit.Type)}  {hit.Title}", "#52627A"));
+                Line(Pill(HitLabel(hit.Type), InkSecondary, SurfaceSecondary, new Thickness(0, 0, 8, 0)), Text(hit.Title, InkPrimary));
         }
     }
 
@@ -274,10 +298,24 @@ public partial class MainWindow
     {
         var workspace = new TaskWorkspace();
         await workspace.OpenAsync(http, item?.ProjectId ?? project, item?.Id,
-            page == "今天" ? Today : page == "即将到来" ? Today.AddDays(1) : null, page == "某天");
+            page == "今天" ? Today : page == "即将到来" ? Today.AddDays(1) : null, page == "待定");
         if (!IsVisible) return;
-        new Window { Owner = this, Title = item == null ? "新建任务" : "任务详情", Content = workspace, Width = 575, Height = 680,
-            MinWidth = 500, MinHeight = 540, WindowStartupLocation = WindowStartupLocation.CenterOwner }.ShowDialog();
+        var sheet = new Window
+        {
+            Owner = this,
+            Title = item == null ? "新建任务" : "任务详情",
+            Content = workspace,
+            Width = 600,
+            Height = 700,
+            MinWidth = 500,
+            MinHeight = 560,
+            Background = Ink(SurfaceCanvas),
+            FontFamily = FontFamily,
+            UseLayoutRounding = true,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner
+        };
+        TextOptions.SetTextFormattingMode(sheet, TextFormattingMode.Ideal);
+        sheet.ShowDialog();
         await Render();
     }
 }

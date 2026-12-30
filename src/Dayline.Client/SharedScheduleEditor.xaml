@@ -1,20 +1,36 @@
 <UserControl x:Class="Dayline.Client.SharedScheduleEditor"
  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
- FontFamily="Microsoft YaHei UI" FontSize="14">
- <StackPanel Margin="18">
-  <TextBlock Text="共享日程" FontWeight="Bold" FontSize="20"/>
-  <TextBlock Name="Status" Margin="0,8" Foreground="#30529A"/>
-  <TextBox Name="TitleField" Padding="6" MaxLength="200"/>
-  <TextBlock Text="开始与结束时间（含时区偏移）" Margin="0,10,0,3"/>
-  <TextBox Name="StartAt" Padding="6"/>
-  <TextBox Name="EndAt" Padding="6"/>
-  <WrapPanel Margin="0,12">
-   <Button Name="Save" Click="Submit" Tag="edit" Padding="10,6">保存修改</Button>
-   <Button Name="Complete" Click="Submit" Tag="completion" Padding="10,6">标记完成</Button>
-   <Button Name="Cancel" Click="Submit" Tag="cancellation" Padding="10,6">取消日程</Button>
-   <Button Click="Submit" Tag="reload" Padding="10,6">刷新</Button>
+ FontFamily="Segoe UI Variable, Microsoft YaHei UI, Segoe UI" FontSize="14"
+ Foreground="#1D1D1F" UseLayoutRounding="True" SnapsToDevicePixels="True" TextOptions.TextFormattingMode="Ideal">
+ <UserControl.Resources>
+  <ResourceDictionary>
+   <ResourceDictionary.MergedDictionaries>
+    <ResourceDictionary Source="/Dayline.Client;component/Themes/AppleTheme.xaml"/>
+   </ResourceDictionary.MergedDictionaries>
+  </ResourceDictionary>
+ </UserControl.Resources>
+ <StackPanel Margin="8">
+  <DockPanel Margin="0,0,0,16">
+   <Border DockPanel.Dock="Right" Background="{StaticResource AppleBlueSoftBrush}" CornerRadius="10" Padding="10,3" VerticalAlignment="Center">
+    <TextBlock Name="Status" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource AppleBlueBrush}"/>
+   </Border>
+   <TextBlock Text="共享日程" Style="{StaticResource AppleDialogTitleText}" VerticalAlignment="Center"/>
+  </DockPanel>
+
+  <TextBlock Text="日程标题" Style="{StaticResource AppleFieldLabelText}"/>
+  <TextBox Name="TitleField" MaxLength="200" Margin="0,0,0,14"/>
+
+  <TextBlock Text="开始与结束时间（含时区偏移）" Style="{StaticResource AppleFieldLabelText}"/>
+  <TextBox Name="StartAt" Margin="0,0,0,8"/>
+  <TextBox Name="EndAt" Margin="0,0,0,16"/>
+
+  <WrapPanel Margin="0,2,0,8">
+   <Button Name="Save" Click="Submit" Tag="edit" Style="{StaticResource PrimaryButton}" Margin="0,0,8,6">保存修改</Button>
+   <Button Name="Complete" Click="Submit" Tag="completion" Style="{StaticResource SecondaryButton}" Margin="0,0,8,6">标记完成</Button>
+   <Button Name="Cancel" Click="Submit" Tag="cancellation" Style="{StaticResource DangerButton}" Margin="0,0,8,6">取消日程</Button>
+   <Button Click="Submit" Tag="reload" Style="{StaticResource GhostButton}" Foreground="{StaticResource AppleTextSecondaryBrush}" Margin="0,0,0,6">刷新</Button>
   </WrapPanel>
-  <TextBlock Name="Notice" TextWrapping="Wrap" Foreground="#A43434"/>
+  <TextBlock Name="Notice" TextWrapping="Wrap" FontSize="12.5" Foreground="{StaticResource AppleRedBrush}"/>
  </StackPanel>
 </UserControl>
