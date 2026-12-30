@@ -1,0 +1,16 @@
+@startuml
+skinparam defaultFontName STKaiti
+skinparam defaultFontSize 16
+skinparam monochrome true
+skinparam dpi 215
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam classAttributeIconSize 0
+skinparam activityBackgroundColor white
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow false
+left to right direction
+[*] --> 有效会话 : 登录成功
+有效会话 --> 已撤销 : 主动退出或撤销设备
+有效会话 --> 已过期 : 到达失效时间
+@enduml

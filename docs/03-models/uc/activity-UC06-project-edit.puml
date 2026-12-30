@@ -1,0 +1,21 @@
+@startuml
+skinparam defaultFontName STKaiti
+skinparam defaultFontSize 16
+skinparam monochrome true
+skinparam dpi 215
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam classAttributeIconSize 0
+skinparam activityBackgroundColor white
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow false
+start
+:调整项目资料;
+if (领域可用？) then (是)
+ :更新标题与归属;
+ :刷新项目位置;
+else (否)
+ :保留旧归属;
+endif
+stop
+@enduml

@@ -1,61 +1,38 @@
 @startuml
-title Dayline · 用户与账号管理子系统
-
-skinparam classAttributeIconSize 0
+skinparam defaultFontName STKaiti
+skinparam defaultFontSize 16
+skinparam monochrome true
+skinparam dpi 215
 skinparam shadowing false
-skinparam packageStyle rectangle
-skinparam nodesep 40
-skinparam ranksep 40
-skinparam class {
-  BackgroundColor #F8FAFC
-  BorderColor #1E3A5F
-  ArrowColor #334155
-  HeaderBackgroundColor #E2E8F0
+skinparam backgroundColor white
+skinparam classAttributeIconSize 0
+skinparam activityBackgroundColor white
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow false
+class AppUser {
+ +Id : Guid
+ +LoginName : string?
+ +DisplayName : string
+ +TimeZone : string
 }
-skinparam enum {
-  BackgroundColor #FFFBEB
-  BorderColor #B45309
+class UserSession {
+ +UserId : Guid
+ +DeviceName : string?
+ +ExpiresAt : DateTime
+ +RevokedAt : DateTime?
 }
-
-skinparam defaultFontName Microsoft YaHei
-package "账号与认证（UC01–UC02、UC40–UC42）" {
-  class User {
-    +id: String
-    +loginName: String
-    +passwordHash: String
-    +displayName: String
-    +email: String
-    +timezone: String
-    +createdAt: DateTime
-    --
-    +updateProfile(displayName, timezone): void
-    +createArea(name): Area
-    +createPersonalProject(title, desc, area): PersonalProject
-    +createSharedProject(title): SharedProject
-  }
-
-  class AuthIdentity {
-    +provider: String
-    +externalUserId: String
-    +boundAt: DateTime
-    --
-    +verifyAndResolveUser(): User
-  }
-
-  class UserSession {
-    +sessionId: String
-    +deviceName: String
-    +revokedAt: DateTime
-    +createdAt: DateTime
-    +expiresAt: DateTime
-    +isActive: Boolean
-    --
-    +isValid(): Boolean
-    +invalidate(): void
-  }
+class AuthIdentity {
+ +Issuer : string
+ +Subject : string
+ +UserId : Guid
 }
-User "1" *-- "0..*" AuthIdentity : 预留绑定
-User "1" *-- "0..*" UserSession : 持有
-
-
+class RequestReceipt {
+ +UserId : Guid
+ +Operation : string
+ +RequestKey : string
+ +ResourceId : Guid
+}
+AppUser "1" -- "0..*" UserSession
+AppUser "1" -- "0..*" AuthIdentity
+AppUser "1" -- "0..*" RequestReceipt
 @enduml

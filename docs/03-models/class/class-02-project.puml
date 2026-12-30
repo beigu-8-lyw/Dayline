@@ -1,72 +1,48 @@
 @startuml
-title Dayline · 个人项目管理子系统
-
-skinparam classAttributeIconSize 0
+skinparam defaultFontName STKaiti
+skinparam defaultFontSize 16
+skinparam monochrome true
+skinparam dpi 215
 skinparam shadowing false
-skinparam packageStyle rectangle
-skinparam nodesep 40
-skinparam ranksep 40
-skinparam class {
-  BackgroundColor #F8FAFC
-  BorderColor #1E3A5F
-  ArrowColor #334155
-  HeaderBackgroundColor #E2E8F0
+skinparam backgroundColor white
+skinparam classAttributeIconSize 0
+skinparam activityBackgroundColor white
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow false
+class Area {
+ +Id : Guid
+ +Name : string
+ +SortOrder : int
 }
-skinparam enum {
-  BackgroundColor #FFFBEB
-  BorderColor #B45309
+class PersonalProject {
+ +Id : Guid
+ +AreaId : Guid?
+ +Title : string
+ +Status : string
 }
-
-skinparam defaultFontName Microsoft YaHei
-class User <<external>>
-package "个人领域与项目（UC03–UC09）" {
-  enum ProjectStatus {
-    ACTIVE
-    COMPLETED
-    ARCHIVED
-  }
-
-  class Area {
-    +id: String
-    +name: String
-    +sortOrder: Int
-    --
-    +rename(name): void
-    +reorder(order): void
-    +deleteAndDetachProjects(): void
-  }
-
-  class PersonalProject {
-    +id: String
-    +title: String
-    +description: String
-    +status: ProjectStatus
-    +completedAt: DateTime
-    +createdAt: DateTime
-    --
-    +updateInfo(title, desc, area): void
-    +addHeading(title): ProjectHeading
-    +markCompleted(): void
-    +archive(): void
-    +calcProgress(): Float
-  }
-
-  class ProjectHeading {
-    +id: String
-    +title: String
-    +sortOrder: Int
-    +isArchived: Boolean
-    --
-    +rename(title): void
-    +archive(): void
-    +delete(keepTasks: Boolean): void
-  }
+class ProjectHeading {
+ +ProjectId : Guid
+ +Title : string
+ +Archived : bool
 }
-User "1" *-- "0..*" Area : 拥有(BR02)
-User "1" *-- "0..*" PersonalProject : 拥有(BR02)
-Area "0..1" o-- "0..*" PersonalProject : 归类(删除保留项目,BR11)
-PersonalProject "1" *-- "0..*" ProjectHeading : 包含分组
-PersonalProject ..> ProjectStatus
-
-
+class TaskItem {
+ +Id : Guid
+ +ProjectId : Guid?
+ +HeadingId : Guid?
+ +CompletedAt : DateTime?
+}
+class ProjectTag {
+ +ProjectId : Guid
+ +TagId : Guid
+}
+class Tag {
+ +Id : Guid
+ +Name : string
+}
+Area "0..1" o-- "*" PersonalProject
+PersonalProject "1" *-- "*" ProjectHeading
+PersonalProject "0..1" -- "*" TaskItem
+ProjectHeading "0..1" -- "*" TaskItem
+PersonalProject "1" -- "*" ProjectTag
+ProjectTag "*" -- "1" Tag
 @enduml

@@ -1,0 +1,21 @@
+@startuml
+skinparam defaultFontName STKaiti
+skinparam defaultFontSize 16
+skinparam monochrome true
+skinparam dpi 215
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam classAttributeIconSize 0
+skinparam activityBackgroundColor white
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow false
+start
+:指定受邀账号;
+if (满足邀请条件？) then (是)
+ :创建待处理邀请;
+ :显示邀请状态;
+else (否)
+ :说明重复或无效原因;
+endif
+stop
+@enduml

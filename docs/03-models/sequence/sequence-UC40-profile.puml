@@ -1,0 +1,30 @@
+@startuml
+skinparam defaultFontName STKaiti
+skinparam defaultFontSize 16
+skinparam monochrome true
+skinparam dpi 215
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam classAttributeIconSize 0
+skinparam activityBackgroundColor white
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow false
+hide footbox
+actor "用户" as U
+participant "桌面端" as W
+participant "AccountService" as S
+database "协作库" as D
+U -> W : 选择其他登录设备
+W -> S : 管理账号资料与登录会话
+S -> D : 按账号查询会话
+D --> S : 返回当前数据
+alt 会话属于本人
+ S -> S : 撤销目标会话
+ S -> D : 保存变更
+ S --> W : 刷新设备列表
+ W --> U : 返回操作结果
+else 条件不满足
+ S --> W : 拒绝越权操作
+ W --> U : 显示处理结果
+end
+@enduml

@@ -1,0 +1,30 @@
+@startuml
+skinparam defaultFontName STKaiti
+skinparam defaultFontSize 16
+skinparam monochrome true
+skinparam dpi 215
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam classAttributeIconSize 0
+skinparam activityBackgroundColor white
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow false
+hide footbox
+actor "用户" as U
+participant "桌面端" as W
+participant "TaskLabels" as S
+database "本机数据层" as D
+U -> W : 选择标签和目标
+W -> S : 管理标签与关联
+S -> D : 核对标签归属
+D --> S : 返回当前数据
+alt 标签属于本人
+ S -> S : 保存或解除标签关联
+ S -> D : 保存变更
+ S --> W : 刷新筛选结果
+ W --> U : 返回操作结果
+else 条件不满足
+ S --> W : 拒绝绑定
+ W --> U : 显示处理结果
+end
+@enduml

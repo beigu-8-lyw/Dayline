@@ -1,0 +1,21 @@
+@startuml
+skinparam defaultFontName STKaiti
+skinparam defaultFontSize 16
+skinparam monochrome true
+skinparam dpi 215
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam classAttributeIconSize 0
+skinparam activityBackgroundColor white
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow false
+start
+:选择日期与时刻;
+if (时间组合合法？) then (是)
+ :保存排期并同步定时记录;
+ :重算今天的事项;
+else (否)
+ :提示修正时间;
+endif
+stop
+@enduml

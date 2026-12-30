@@ -1,0 +1,21 @@
+@startuml
+skinparam defaultFontName STKaiti
+skinparam defaultFontSize 16
+skinparam monochrome true
+skinparam dpi 215
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam classAttributeIconSize 0
+skinparam activityBackgroundColor white
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow false
+start
+:更改时段或分类;
+if (修改有效且已确认？) then (是)
+ :保存并同步定时记录;
+ :刷新关联视图;
+else (否)
+ :保留原事项;
+endif
+stop
+@enduml

@@ -1,56 +1,21 @@
 @startuml
-title Dayline日程管理 · UC01 账号注册与登录活动图
-
-skinparam defaultFontName Microsoft YaHei
+skinparam defaultFontName STKaiti
+skinparam defaultFontSize 16
+skinparam monochrome true
+skinparam dpi 215
 skinparam shadowing false
-skinparam activity {
-  BackgroundColor #F8FAFC
-  BorderColor #1E3A5F
-  ArrowColor #334155
-  DiamondBackgroundColor #FFFBEB
-  DiamondBorderColor #B45309
-}
-skinparam swimlane {
-  BorderColor #64748B
-  TitleBackgroundColor #E2E8F0
-}
-
-|未登录访客|
+skinparam backgroundColor white
+skinparam classAttributeIconSize 0
+skinparam activityBackgroundColor white
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow false
 start
-:访问 Dayline日程管理 受保护视图;
-
-|Dayline日程管理|
-if (已持有有效登录会话？) then (是)
-  :直接进入「今天」视图;
-  stop
+:提交账号和口令;
+if (认证通过？) then (是)
+ :签发会话;
+ :进入工作区;
 else (否)
-  :引导至登录与注册入口;
+ :提示重新输入;
 endif
-
-|未登录访客|
-if (选择操作模式？) then (注册新账号)
-  :输入用户名、密码并确认提交;
-  |Dayline日程管理|
-  :规范化用户名（去首尾空白转小写）并校验密码格式;
-  if (格式合法且用户名未被占用？) then (否)
-    :不创建账号与会话，保留输入并提示修正或改名（BR12）;
-    stop
-  else (是)
-    :生成密码加盐哈希，建立个人账号及默认时区;
-  endif
-else (账号密码登录)
-  :输入用户名与密码提交;
-  |Dayline日程管理|
-  :执行频次限流并校验用户名与密码加盐哈希;
-  if (凭据校验通过且未触发限流？) then (否)
-    :拒绝登录，返回统一错误提示并停留在登录页（BR12）;
-    stop
-  else (是)
-    :定位已有个人账号（预留第三方扩展接口走同一会话签发）;
-  endif
-endif
-
-|Dayline日程管理|
-:签发不透明会话令牌（仅持久化 SHA-256 摘要）并打开「今天」视图;
 stop
 @enduml

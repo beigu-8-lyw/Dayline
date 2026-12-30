@@ -1,58 +1,84 @@
 @startuml
-title Dayline · 任务与智能规划子系统
+title Dayline · 待办事项与个人规划
 left to right direction
-skinparam defaultFontName Microsoft YaHei
-skinparam ranksep 18
-skinparam nodesep 12
-skinparam packageStyle rectangle
+skinparam defaultFontName STKaiti
+skinparam defaultFontSize 16
+skinparam dpi 180
 skinparam shadowing false
-actor "个人任务所有者" as Owner
-rectangle "任务与智能规划" {
-  package "待办任务" {
-    usecase "UC10 查看任务列表" as UC10
-    usecase "UC11 创建任务" as UC11
-    usecase "UC12 编辑任务" as UC12
-    usecase "UC13 标记或撤销任务完成" as UC13
-    usecase "UC14 删除任务" as UC14
-  }
-  package "任务组织、清单与重复" {
-    usecase "UC15 管理任务标签" as UC15
-    usecase "UC16 管理任务核对清单" as UC16
-    usecase "UC17 设置与触发重复任务" as UC17
-    usecase "UC18 按项目顶部标签筛选任务" as UC18
-    usecase "UC19 移动任务至目标项目、领域或分组" as UC19
-  }
-  package "日期视图" {
-    usecase "UC25 查看今天（含逾期角标）" as UC25
-    usecase "UC26 查看即将到来与截止视图" as UC26
-  }
-  package "日期规划与快速访问" {
-    usecase "UC27 全局快速搜索" as UC27
-    usecase "UC28 设置任务或日程日期" as UC28
-  }
-  package "收件箱与其他智能视图" {
-    usecase "UC29 快速收集至收件箱并整理归类" as UC29
-    usecase "UC30 浏览随时、某天与日志簿" as UC30
-  }
+skinparam monochrome true
+skinparam backgroundColor white
+skinparam usecaseBackgroundColor white
+skinparam actorBackgroundColor white
+skinparam packageBackgroundColor white
+skinparam packageStyle rectangle
+skinparam nodesep 18
+skinparam ranksep 46
+actor "个人用户" as Owner
+
+rectangle "待办事项" {
+  ' @entities UC10 TaskItem ChecklistItem Tag
+  usecase "UC10 查看待办事项列表" as UC10
+  ' @entities UC18 TaskItem Tag PersonalProject
+  usecase "UC18 按项目标签筛选" as UC18
+  ' @entities UC11 TaskItem PersonalProject ChecklistItem
+  usecase "UC11 新建待办事项" as UC11
+  ' @entities UC12 TaskItem Tag ChecklistItem ScheduleCategory
+  usecase "UC12 编辑待办事项" as UC12
+  ' @entities UC13 TaskItem RecurrenceRule
+  usecase "UC13 完成或撤销完成" as UC13
+  ' @entities UC14 TaskItem RecurrenceRule
+  usecase "UC14 删除待办事项" as UC14
+  ' @entities UC15 Tag TaskItem PersonalProject
+  usecase "UC15 管理标签与关联" as UC15
+  ' @entities UC16 ChecklistItem TaskItem
+  usecase "UC16 维护核对清单" as UC16
+  ' @entities UC17 RecurrenceRule TaskItem
+  usecase "UC17 设置重复规则与生成下一期" as UC17
+  ' @entities UC19 TaskItem PersonalProject ProjectHeading
+  usecase "UC19 移动至项目或分组" as UC19
 }
-Owner -right- UC10
-Owner -right- UC11
-Owner -right- UC12
-Owner -right- UC13
-Owner -right- UC14
-Owner -right- UC15
-Owner -right- UC16
-Owner -right- UC17
-Owner -right- UC18
-Owner -right- UC19
-
-Owner -left- UC25
-Owner -left- UC26
-Owner -left- UC27
-Owner -left- UC28
-Owner -left- UC29
-Owner -left- UC30
-UC28 ..> UC29 : <<extend>>\n[整理时选择日期]
-
-caption UC-NF-02 要求聚合视图与原任务一致，歧义日期须经确认或改用日历。
+rectangle "个人规划" {
+  ' @entities UC29 TaskItem PersonalProject ProjectHeading
+  usecase "UC29 收集并整理收件箱事项" as UC29
+  ' @entities UC25 TaskItem PersonalSchedule
+  usecase "UC25 查看今天与安排日期时间" as UC25
+  ' @entities UC26 TaskItem RecurrenceRule
+  usecase "UC26 查看即将到来与截止事项" as UC26
+  ' @entities UC30 TaskItem PersonalProject
+  usecase "UC30 浏览随时、待定与日志簿" as UC30
+  ' @entities UC27 TaskItem PersonalProject Tag
+  usecase "UC27 搜索待办事项、项目与标签" as UC27
+  ' @entities UC43 ScheduleCategory TaskItem
+  usecase "UC43 管理待办事项分类" as UC43
+  ' @entities UC20 TaskItem ScheduleCategory PersonalSchedule
+  usecase "UC20 按日历查看与操作待办事项" as UC20
+  ' @entities UC44 ScheduleReminder PersonalSchedule TaskItem
+  usecase "UC44 设置或取消提醒" as UC44
+  ' @entities UC45 ScheduleReminder PersonalSchedule
+  usecase "UC45 接收提醒与桌面通知" as UC45
+}
+UC10 -- Owner
+UC11 -- Owner
+UC12 -- Owner
+UC13 -- Owner
+UC14 -- Owner
+UC15 -- Owner
+UC16 -- Owner
+UC17 -- Owner
+UC18 -- Owner
+UC19 -- Owner
+Owner -- UC20
+Owner -- UC25
+Owner -- UC26
+Owner -- UC27
+Owner -- UC29
+Owner -- UC30
+Owner -- UC43
+Owner -- UC44
+Owner -- UC45
+UC18 .[norank].> UC10 : <<extend>>\n[选择项目标签]
+UC44 .[norank].> UC20 : <<extend>>\n[存在完整定时时段]
+actor "Windows 通知服务" as Toast
+UC45 -- Toast
+caption 列表与日历操作同一条待办事项。全天或待定事项无定时提醒入口。
 @enduml

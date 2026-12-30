@@ -1,0 +1,21 @@
+@startuml
+skinparam defaultFontName STKaiti
+skinparam defaultFontSize 16
+skinparam monochrome true
+skinparam dpi 215
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam classAttributeIconSize 0
+skinparam activityBackgroundColor white
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow false
+start
+:确认接受邀请;
+if (本人且邀请有效？) then (是)
+ :建立或复用成员关系;
+ :刷新共享项目;
+else (否)
+ :拒绝加入;
+endif
+stop
+@enduml

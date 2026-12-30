@@ -1,0 +1,21 @@
+@startuml
+skinparam defaultFontName STKaiti
+skinparam defaultFontSize 16
+skinparam monochrome true
+skinparam dpi 215
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam classAttributeIconSize 0
+skinparam activityBackgroundColor white
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow false
+start
+:选择日志簿;
+if (记录存在？) then (是)
+ :读取已完成事项与项目;
+ :展示历史详情;
+else (否)
+ :刷新历史列表;
+endif
+stop
+@enduml

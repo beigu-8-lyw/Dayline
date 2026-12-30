@@ -1,0 +1,31 @@
+@startuml
+skinparam defaultFontName STKaiti
+skinparam defaultFontSize 16
+skinparam monochrome true
+skinparam dpi 215
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam classAttributeIconSize 0
+skinparam activityBackgroundColor white
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow false
+start
+if (打开方式？) then (免登录)
+ :打开本机访客工作区;
+else (账号)
+ :验证身份并打开账号工作区;
+endif
+if (业务目标？) then (个人规划)
+ :收集待办并按项目整理;
+ :设定日期、时刻或重复规则;
+ :从今天或日历跟进并完成;
+else (共享协作)
+ :检查会话及项目成员身份;
+ if (有权访问？) then (是)
+ :发布或维护范围内的共享日程;
+ else (否)
+ :拒绝访问或引导登录;
+ endif
+endif
+stop
+@enduml
