@@ -48,9 +48,8 @@ public partial class ProjectWindow : Window
 
     private async Task ListProjects(Guid? focus)
     {
-        AreaName.Text = Filter.Id == null ? "" : Filter.Name;
-        AreaOrder.Text = Filter.SortOrder.ToString();
-        EditArea.IsEnabled = RemoveArea.IsEnabled = Filter.Id != null;
+        var editingArea = Filter.Id != null;
+        EditArea.IsEnabled = RemoveArea.IsEnabled = editingArea;
         var history = History.IsChecked == true;
         var rows = index.Projects.Where(x => (x.Status != "ACTIVE") == history &&
             (Filter == All || x.AreaId == Filter.Id)).ToArray();
@@ -64,7 +63,7 @@ public partial class ProjectWindow : Window
     {
         detail = null;
         Editor.Visibility = Details.Visibility = Visibility.Collapsed;
-        Caption.Text = "暂无项目";
+        Caption.Text = Filter == All ? "暂无项目" : $"「{Filter.Name}」暂无项目";
         if (Projects.SelectedItem is not ProjectSummary row) return;
         detail = await api.Read<ProjectDetail>($"projects/{row.Id}");
         var p = detail.Project;
@@ -93,11 +92,28 @@ public partial class ProjectWindow : Window
 
     private void AddGroup(string label, IEnumerable<ProjectTask> tasks)
     {
-        TaskGroups.Children.Add(new TextBlock { Text = label, FontWeight = FontWeights.SemiBold,
-            Margin = new Thickness(2, 8, 2, 4), TextWrapping = TextWrapping.Wrap });
+        TaskGroups.Children.Add(new TextBlock
+        {
+            Text = label,
+            FontWeight = FontWeights.SemiBold,
+            FontSize = 13.5,
+            Foreground = (System.Windows.Media.Brush)FindResource("AppleTextSecondaryBrush"),
+            Margin = new Thickness(2, 10, 2, 4),
+            TextWrapping = TextWrapping.Wrap
+        });
         foreach (var task in tasks)
-            TaskGroups.Children.Add(new TextBlock { Text = (task.CompletedAt == null ? "○  " : "✓  ") + task.Title,
-                Margin = new Thickness(10, 3, 2, 3), TextWrapping = TextWrapping.Wrap });
+        {
+            var done = task.CompletedAt != null;
+            var item = new TextBlock
+            {
+                Text = (done ? "✓  " : "○  ") + task.Title,
+                Foreground = (System.Windows.Media.Brush)FindResource(done ? "AppleTextTertiaryBrush" : "AppleTextPrimaryBrush"),
+                Margin = new Thickness(10, 3, 2, 3),
+                TextWrapping = TextWrapping.Wrap
+            };
+            if (done) item.TextDecorations = TextDecorations.Strikethrough;
+            TaskGroups.Children.Add(item);
+        }
     }
 
     private void HeadingChanged(object sender, SelectionChangedEventArgs e) => FillHeading();
@@ -143,10 +159,10 @@ public partial class ProjectWindow : Window
                 return;
             case "addArea":
             case "editArea":
-                var area = await api.Send<AreaRow>(key == "addArea" ? HttpMethod.Post : HttpMethod.Put,
-                    key == "addArea" ? "areas" : $"areas/{Filter.Id}",
-                    new { name = AreaName.Text, sortOrder = Order(AreaOrder) }, key == "addArea" ? null : Filter.Version);
-                await Refresh(area, p?.Id);
+                IsEnabled = true;
+                var savedArea = PromptAreaDialog(key == "addArea");
+                IsEnabled = false;
+                if (savedArea != null) await Refresh(savedArea, p?.Id);
                 return;
             case "deleteArea":
                 var ids = index.Projects.Where(x => x.AreaId == Filter.Id).Select(x => x.Id).ToArray();
@@ -190,5 +206,134 @@ public partial class ProjectWindow : Window
                 break;
         }
         await Refresh(Filter, p?.Id);
+    }
+
+    private AreaRow? PromptAreaDialog(bool adding)
+    {
+        if (!adding && Filter.Id == null) return null;
+        var theme = new ResourceDictionary
+        {
+            Source = new Uri("/Dayline.Client;component/Themes/AppleTheme.xaml", UriKind.Relative)
+        };
+        var panel = new StackPanel { Margin = new Thickness(26, 22, 26, 22) };
+        var dialog = new Window
+        {
+            Title = adding ? "新建领域" : "编辑领域",
+            Owner = this,
+            Width = 400,
+            SizeToContent = SizeToContent.Height,
+            ResizeMode = ResizeMode.NoResize,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            FontFamily = FontFamily,
+            FontSize = 14,
+            Background = (System.Windows.Media.Brush)theme["AppleCanvasBrush"],
+            Foreground = (System.Windows.Media.Brush)theme["AppleTextPrimaryBrush"],
+            UseLayoutRounding = true,
+            Resources = theme,
+            Content = panel
+        };
+        System.Windows.Media.TextOptions.SetTextFormattingMode(dialog, System.Windows.Media.TextFormattingMode.Ideal);
+
+        panel.Children.Add(new TextBlock
+        {
+            Text = adding ? "新建领域" : "编辑领域",
+            Style = (Style)theme["AppleDialogTitleText"],
+            Margin = new Thickness(0, 0, 0, 16)
+        });
+        panel.Children.Add(new TextBlock
+        {
+            Text = "领域名称",
+            Style = (Style)theme["AppleFieldLabelText"]
+        });
+        var nameBox = new TextBox
+        {
+            Text = adding ? "" : Filter.Name,
+            MaxLength = 200,
+            Style = (Style)theme["AppleTextBoxStyle"]
+        };
+        panel.Children.Add(nameBox);
+
+        TextBox? orderBox = null;
+        if (!adding)
+        {
+            panel.Children.Add(new TextBlock
+            {
+                Text = "排序序号（数值小的排在前面）",
+                Style = (Style)theme["AppleFieldLabelText"],
+                Margin = new Thickness(1, 14, 0, 5)
+            });
+            orderBox = new TextBox
+            {
+                Text = Filter.SortOrder.ToString(),
+                Style = (Style)theme["AppleTextBoxStyle"]
+            };
+            panel.Children.Add(orderBox);
+        }
+
+        var errorText = new TextBlock
+        {
+            Foreground = (System.Windows.Media.Brush)theme["AppleRedBrush"],
+            FontSize = 12.5,
+            Margin = new Thickness(2, 10, 0, 0),
+            TextWrapping = TextWrapping.Wrap
+        };
+        panel.Children.Add(errorText);
+
+        var actions = new WrapPanel
+        {
+            HorizontalAlignment = HorizontalAlignment.Right,
+            Margin = new Thickness(0, 18, 0, 0)
+        };
+        var cancelBtn = new Button
+        {
+            Content = "取消",
+            IsCancel = true,
+            Style = (Style)theme["SecondaryButton"],
+            Margin = new Thickness(0, 0, 8, 0)
+        };
+        var submitBtn = new Button
+        {
+            Content = adding ? "创建" : "保存",
+            IsDefault = true,
+            Style = (Style)theme["PrimaryButton"]
+        };
+        actions.Children.Add(cancelBtn);
+        actions.Children.Add(submitBtn);
+        panel.Children.Add(actions);
+
+        AreaRow? result = null;
+        dialog.Closing += (_, e) => e.Cancel = !panel.IsEnabled;
+        submitBtn.Click += async (_, _) =>
+        {
+            panel.IsEnabled = false;
+            errorText.Text = "";
+            try
+            {
+                var sortOrder = adding
+                    ? (index.Areas.Length == 0 ? 0 : index.Areas.Max(x => x.SortOrder) + 1)
+                    : Order(orderBox!);
+                result = await api.Send<AreaRow>(
+                    adding ? HttpMethod.Post : HttpMethod.Put,
+                    adding ? "areas" : $"areas/{Filter.Id}",
+                    new { name = nameBox.Text, sortOrder },
+                    adding ? null : Filter.Version);
+                panel.IsEnabled = true;
+                if (dialog.IsVisible) dialog.DialogResult = true;
+            }
+            catch (Exception ex)
+            {
+                errorText.Text = ex.Message;
+            }
+            finally
+            {
+                panel.IsEnabled = true;
+            }
+        };
+        dialog.Loaded += (_, _) =>
+        {
+            nameBox.Focus();
+            nameBox.SelectAll();
+        };
+        return dialog.ShowDialog() == true ? result : null;
     }
 }

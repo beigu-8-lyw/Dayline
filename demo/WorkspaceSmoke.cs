@@ -42,7 +42,7 @@ internal static class WorkspaceSmoke
         await shell.Ready;
         if (shell.Message.Text.Length > 0 || shell.Caption.Text != "今天")
             throw new InvalidOperationException("工作区启动失败 " + shell.Message.Text);
-        foreach (var page in new[] { "收件箱", "随时", "即将到来", "截止", "某天", "搜索", "共享项目", "提醒中心", "日历" })
+        foreach (var page in new[] { "收件箱", "随时", "即将到来", "截止", "待定", "搜索", "共享项目", "提醒中心", "日历" })
         {
             await shell.Navigate(page);
             if (!shell.Caption.Text.StartsWith(page, StringComparison.Ordinal) || shell.Body.Children.Count == 0)
