@@ -155,10 +155,7 @@ public partial class AccountWindow : Window
         }));
         if (!demo)
         {
-            var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "Dayline", session.User.Id.ToString("N"));
-            Directory.CreateDirectory(folder);
-            var engine = await Task.Run(() => new LocalWorkspace(Path.Combine(folder, "personal.db"),
+            var engine = await Task.Run(() => new LocalWorkspace(PersonalDatabase.Prepare(session.User.Id),
                 session.User.Id, session.User.TimeZone, transport));
             if (!IsLoaded)
             {
